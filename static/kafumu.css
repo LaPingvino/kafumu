@@ -1,34 +1,34 @@
-/* Kafumu — a small Libadwaita-flavoured stylesheet (no framework).
-   Tokens follow GNOME's palette; the accent is coffee. */
+/* Kafumu — warm neighbourhood stylesheet (no framework).
+   Sunny cream, teal + coral: a place, not a filing cabinet. */
 :root {
   color-scheme: light dark;
-  --accent: #865e3c;          /* brown 4 */
-  --accent-bg: #986a44;       /* brown 3 */
+  --accent: #0b7285;          /* brown 4 */
+  --accent-bg: #0e9594;       /* brown 3 */
   --accent-fg: #ffffff;
   --destructive: #c01c28;
-  --window-bg: #fafafa;
-  --view-bg: #ffffff;
+  --window-bg: #fff8ec;
+  --view-bg: #fffdf7;
   --card-bg: #ffffff;
-  --headerbar-bg: #ebebeb;
+  --headerbar-bg: #ffe8c2;
   --fg: rgba(0, 0, 0, .8);
   --dim: rgba(0, 0, 0, .55);
   --border: rgba(0, 0, 0, .09);
   --shade: rgba(0, 0, 0, .07);
   --button-bg: rgba(0, 0, 0, .08);
   --button-hover: rgba(0, 0, 0, .12);
-  --radius: 12px;
+  --radius: 18px;
   --font: "Cantarell", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 /* Theme (92a): automatic follows the device; Me → Look can pin light, dark or
    high contrast on this device (html[data-theme], set before the page draws). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --accent: #cdab8f;          /* brown 1 */
-    --accent-bg: #865e3c;
-    --window-bg: #242424;
-    --view-bg: #1e1e1e;
+    --accent: #7fe3d0;          /* brown 1 */
+    --accent-bg: #0e9594;
+    --window-bg: #17252b;
+    --view-bg: #1d2f36;
     --card-bg: rgba(255, 255, 255, .08);
-    --headerbar-bg: #303030;
+    --headerbar-bg: #223a42;
     --fg: #ffffff;
     --dim: rgba(255, 255, 255, .55);
     --border: rgba(255, 255, 255, .1);
@@ -41,12 +41,12 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --accent: #cdab8f;      /* brown 1 */
-  --accent-bg: #865e3c;
-  --window-bg: #242424;
-  --view-bg: #1e1e1e;
+  --accent: #7fe3d0;      /* brown 1 */
+  --accent-bg: #0e9594;
+  --window-bg: #17252b;
+  --view-bg: #1d2f36;
   --card-bg: rgba(255, 255, 255, .08);
-  --headerbar-bg: #303030;
+  --headerbar-bg: #223a42;
   --fg: #ffffff;
   --dim: rgba(255, 255, 255, .55);
   --border: rgba(255, 255, 255, .1);
@@ -273,9 +273,9 @@ article ul { padding-left: 1.2rem; }
 .area-map { position: relative; overflow: hidden; margin: 8px auto; border-radius: var(--radius); background: var(--button-bg); touch-action: manipulation; }
 .area-map img { position: absolute; width: 256px; height: 256px; user-select: none; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .area-map img { filter: brightness(.75) contrast(1.1); } }
-.area-map .cell { position: absolute; padding: 0; min-height: 0; border-radius: 0; background: transparent; box-shadow: inset 0 0 0 1px rgba(134, 94, 60, .45); }
-.area-map .cell:hover { background: rgba(152, 106, 68, .18); }
-.area-map .cell.on { background: rgba(152, 106, 68, .35); box-shadow: inset 0 0 0 3px var(--accent-bg); }
+.area-map .cell { position: absolute; padding: 0; min-height: 0; border-radius: 0; background: transparent; box-shadow: inset 0 0 0 1px rgba(14,149,148,.5); }
+.area-map .cell:hover { background: rgba(14,149,148,.18); }
+.area-map .cell.on { background: rgba(255,122,89,.35); box-shadow: inset 0 0 0 3px var(--accent-bg); }
 .area-map .attr { position: absolute; right: 4px; bottom: 2px; font-size: .7rem; background: rgba(255,255,255,.8); color: #333; padding: 0 4px; border-radius: 4px; }
 .area-map .attr a { color: #333; }
 #place-results { list-style: none; padding: 0; margin: 4px 0; }
@@ -611,3 +611,25 @@ html.returning #entry, html:not(.returning) #mine { display: none; }
 .how li::before { content: counter(how); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%;
   background: var(--accent-bg); color: var(--accent-fg); font-weight: 700; display: grid; place-items: center; font-size: .9rem; }
 .how li span { color: var(--dim); }
+
+/* Joyful layer: colour, softness, a little bounce (respecting reduced motion). */
+:root{--coral:#ff7a59;--sun:#ffb703;--teal:#0e9594}
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--sun) 14%,var(--window-bg)),var(--window-bg) 240px)}
+.headerbar{background:linear-gradient(90deg,color-mix(in srgb,var(--sun) 55%,var(--headerbar-bg)),color-mix(in srgb,var(--coral) 28%,var(--headerbar-bg)),color-mix(in srgb,var(--teal) 30%,var(--headerbar-bg)))}
+.headerbar .title{font-size:1.15rem;letter-spacing:-.02em}
+.switcher a{border-radius:99px}
+.switcher a[aria-current="page"]{background:var(--teal);color:#fff;box-shadow:0 3px 10px rgba(14,149,148,.35)}
+article,.card,.boxed-list{box-shadow:0 0 0 1px var(--border),0 6px 20px rgba(120,72,20,.10)}
+button,[role="button"],select{border-radius:99px;transition:transform .12s ease,background .12s ease,filter .12s ease}
+button:hover,[role="button"]:hover{transform:translateY(-1px)}
+button:active{transform:translateY(0) scale(.98)}
+button[type="submit"]:not(.secondary):not(.contrast),button.suggested,[role="button"].suggested{background:linear-gradient(135deg,var(--teal),#17bebb);box-shadow:0 4px 14px rgba(14,149,148,.35)}
+.chip.on{background:linear-gradient(135deg,var(--coral),#ff9e6d)}
+.cell-tag{color:var(--accent)}
+.events{border-left-color:var(--coral);background:color-mix(in srgb,var(--sun) 12%,transparent);border-radius:0 var(--radius) var(--radius) 0}
+.badge{background:color-mix(in srgb,var(--sun) 35%,var(--button-bg))}
+input,textarea{border-radius:14px}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--sun) 80%,transparent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){button,[role="button"],select{transition:none}button:hover{transform:none}}
+:root[data-theme="contrast"] body,:root[data-theme="contrast"] .headerbar{background:#000}
+:root[data-theme="contrast"] .switcher a[aria-current="page"]{background:#ffd54f;color:#000}

@@ -4,7 +4,7 @@
   "description": "What is near you right now that you would want to know about?",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafafa",
-  "theme_color": "#ebebeb",
+  "background_color": "#fff8ec",
+  "theme_color": "#ffe8c2",
   "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
