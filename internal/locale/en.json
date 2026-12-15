@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Thread out a subject or place side chat",
   "js.banner_chat_chan": "Chat {chan}",
   "js.banner_minimize": "Minimize to the bottom bar",
+  "js.banner_fullscreen": "Full screen",
+  "js.banner_exit_fullscreen": "Exit full screen",
   "js.banner_anon": "anon"
 }

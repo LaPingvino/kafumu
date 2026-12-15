@@ -55,6 +55,7 @@
   }
   function hideChat() {
     chatOpen = false;
+    if (root && root.classList.contains("chat-fullscreen")) setFull(false);
     // Dismiss the phone keyboard too: left up, it covers the bottom
     // bar the chat just docked into, so docking looks like removal.
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -520,7 +521,7 @@
   if (chatNickBtn) chatNickBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(chatMenu, chatChanBtn, true); };
   document.addEventListener("click", function (e) {
     if (openMenuEl && !openMenuEl.contains(e.target)) closeMenu(); });
-  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (openMenuEl) closeMenu(); else if (chatOpen) closeChat(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (openMenuEl) closeMenu(); else if (root && root.classList.contains("chat-fullscreen")) setFull(false); else if (chatOpen) closeChat(); });
   drawNickBtn();
 
   var tickerOn = store("kafumu.ticker") !== "0";
@@ -681,6 +682,23 @@
           drawSides(); }).catch(function () {});
     });
   }
+  // ⛶ full screen (ticket #41): same toggle on every dock chat —
+  // expands this window over the whole screen, again returns it to
+  // its exact dock slot/room. Phone is already full-screen (CSS
+  // hides the button there).
+  var fullBtn = root && root.querySelector(".banner-full");
+  function setFull(on) {
+    if (!root) return;
+    root.classList.toggle("chat-fullscreen", !!on);
+    if (fullBtn) {
+      var lab = on ? tr("banner_exit_fullscreen", "Exit full screen") : tr("banner_fullscreen", "Full screen");
+      fullBtn.title = lab; fullBtn.setAttribute("aria-label", lab);
+      fullBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      fullBtn.textContent = on ? "🗗" : "⛶";
+    }
+    if (log) requestAnimationFrame(function () { log.scrollTop = log.scrollHeight; });
+  }
+  if (fullBtn) fullBtn.onclick = function () { setFull(!root.classList.contains("chat-fullscreen")); };
   var minBtn = root && root.querySelector(".banner-min");
   if (minBtn) minBtn.onclick = dockChat; // ▁ dock/park in the bar; ✕ closes
   var closeBtn = root && root.querySelector(".banner-close");

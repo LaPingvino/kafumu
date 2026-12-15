@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Scoate un subiect sau loc într-un chat lateral",
   "js.banner_chat_chan": "Conversație {chan}",
   "js.banner_minimize": "Minimizează în bara de jos",
+  "js.banner_fullscreen": "Ecran complet",
+  "js.banner_exit_fullscreen": "Ieși din ecran complet",
   "js.banner_anon": "anonim"
 }

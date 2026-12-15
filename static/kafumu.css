@@ -968,3 +968,18 @@ body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the foo
 @media (prefers-reduced-motion: no-preference) {
   .chat-main:not([hidden]) { animation: kf-up .18s ease-out; }
 }
+
+/* Ticket #41: ⛶ full screen on every dock chat (main/group/side,
+   personal, CoffeeBucks, reply threads). Expands the window over
+   the whole screen; toggling back returns it to its dock slot.
+   Phone main/personal chats are already full-screen surfaces. */
+.chat-window.chat-fullscreen, .chat-main.chat-fullscreen {
+  inset: 0 !important; left: 0 !important; right: 0 !important;
+  top: 0 !important; bottom: 0 !important; /* dock slot is inline right: */
+  width: auto !important; height: auto !important; max-width: none; z-index: 90;
+  border: 0; border-radius: 0; box-shadow: none;
+  padding: 0 max(12px, calc((100vw - 860px) / 2)) 12px;
+}
+.chat-main.chat-fullscreen { background: var(--window-bg); }
+.banner-head .banner-full { flex: none; width: 40px; min-width: 40px; padding: 0; }
+@media (max-width: 799px) { .banner-head .banner-full { display: none; } }

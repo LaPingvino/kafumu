@@ -20,7 +20,10 @@
   function minSet() { try { return JSON.parse(localStorage.getItem("kafumu.minChats") || "[]"); } catch (e) { return []; } }
   function saveMin(a) { try { localStorage.setItem("kafumu.minChats", JSON.stringify(a)); } catch (e) {} }
   function announce() { window.dispatchEvent(new CustomEvent("kafumu:chats-changed")); }
-  function minimise(key) { var m = minSet(); if (m.indexOf(key) < 0) { m.push(key); saveMin(m); } layout(); announce(); }
+  function unfull(key) { var w = wins[key]; if (w) { w.classList.remove("chat-fullscreen");
+    var b = w.querySelector(".win-full"); if (b) { b.textContent = "⛶"; b.setAttribute("aria-pressed", "false");
+      b.title = T.banner_fullscreen || "Full screen"; b.setAttribute("aria-label", b.title); } } }
+  function minimise(key) { unfull(key); var m = minSet(); if (m.indexOf(key) < 0) { m.push(key); saveMin(m); } layout(); announce(); }
   function unminimise(key) { saveMin(minSet().filter(function (k) { return k !== key; })); }
 
   // need loads what a chat needs on pages that don't have it yet.
@@ -59,7 +62,7 @@
     var mainSlot = d && document.body.classList.contains("chat-open") ? 1 : 0;
     var fit = Math.max(1, Math.floor((window.innerWidth - 16) / W) - mainSlot);
     var visible = order.filter(function (k) { return min.indexOf(k) < 0; });
-    while (visible.length > (d ? fit : 1)) { var gone = visible.shift(); if (min.indexOf(gone) < 0) min.push(gone); }
+    while (visible.length > (d ? fit : 1)) { var gone = visible.shift(); unfull(gone); if (min.indexOf(gone) < 0) min.push(gone); }
     saveMin(min);
     var vi = 0;
     Object.keys(wins).forEach(function (k) {
@@ -256,6 +259,20 @@
         minB.onclick = function () { minimise(key); };
         head.appendChild(minB);
       }
+      if (!asPage) { // ⛶ full screen (ticket #41), same as main chat
+        var fullB = el("button", "win-back win-full", "⛶"); fullB.type = "button";
+        fullB.title = T.banner_fullscreen || "Full screen"; fullB.setAttribute("aria-label", fullB.title);
+        fullB.setAttribute("aria-pressed", "false");
+        fullB.onclick = function () {
+          var on = w.classList.toggle("chat-fullscreen");
+          fullB.textContent = on ? "🗗" : "⛶";
+          fullB.title = on ? (T.banner_exit_fullscreen || "Exit full screen") : (T.banner_fullscreen || "Full screen");
+          fullB.setAttribute("aria-label", fullB.title);
+          fullB.setAttribute("aria-pressed", on ? "true" : "false");
+          var lg = w.querySelector(".chat-log"); if (lg) lg.scrollTop = lg.scrollHeight;
+        };
+        head.appendChild(fullB);
+      }
       if (!asPage) { // a docked window pops out into its own page
         var pop = el("a", "dim small pop-out", "⤢"); pop.href = chatURL(key); pop.dataset.page = "1";
         pop.title = T.pop_out || "Open as a page"; pop.setAttribute("aria-label", pop.title);
@@ -288,7 +305,8 @@
         if (window.visualViewport) { window.visualViewport.addEventListener("resize", fit); window.visualViewport.addEventListener("scroll", fit); }
         return w;
       }
-      w.addEventListener("keydown", function (e) { if (e.key === "Escape") close(key); });
+      w.addEventListener("keydown", function (e) { if (e.key !== "Escape") return;
+        if (w.classList.contains("chat-fullscreen")) unfull(key); else close(key); });
       dockEl().appendChild(w);
       chat.open();
       return w;

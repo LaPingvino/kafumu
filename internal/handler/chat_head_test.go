@@ -172,3 +172,49 @@ func TestChatDockWindowTicket40(t *testing.T) {
 		t.Error("chatdock.js does not reserve the main window's dock slot")
 	}
 }
+
+// Ticket #41: every dock chat gets a ⛶ full-screen button — main
+// (base.html + banner.js) and personal/group/thread windows
+// (chatdock.js) — with shared .chat-fullscreen geometry, Escape
+// exiting full screen before close, labels translated (locale
+// test pins js.banner_*). Real geometry: chat_interaction_test.mjs.
+func TestChatFullscreenTicket41(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	base := read("../../templates/base.html")
+	if !strings.Contains(base, `class="banner-full pill-sm"`) ||
+		!strings.Contains(base, "js.banner_fullscreen") {
+		t.Error("base.html missing main-chat fullscreen button")
+	}
+	banner := read("../../static/banner.js")
+	for _, want := range []string{"banner-full", "chat-fullscreen", "banner_exit_fullscreen"} {
+		if !strings.Contains(banner, want) {
+			t.Errorf("banner.js missing %q", want)
+		}
+	}
+	dock := read("../../static/chatdock.js")
+	for _, want := range []string{"win-full", "chat-fullscreen", "banner_exit_fullscreen", "unfull"} {
+		if !strings.Contains(dock, want) {
+			t.Errorf("chatdock.js missing %q", want)
+		}
+	}
+	css := read("../../static/kafumu.css")
+	i := strings.LastIndex(css, "Ticket #41")
+	if i < 0 {
+		t.Fatal("kafumu.css missing ticket #41 block")
+	}
+	for _, want := range []string{
+		".chat-window.chat-fullscreen, .chat-main.chat-fullscreen",
+		"inset: 0 !important;", "z-index: 90;",
+		"@media (max-width: 799px) { .banner-head .banner-full { display: none; } }",
+	} {
+		if !strings.Contains(css[i:], want) {
+			t.Errorf("ticket #41 CSS missing %q", want)
+		}
+	}
+}

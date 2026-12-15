@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Criar uma conversa lateral de tema ou lugar",
   "js.banner_chat_chan": "Conversa {chan}",
   "js.banner_minimize": "Minimizar para a barra de baixo",
+  "js.banner_fullscreen": "Ecrã inteiro",
+  "js.banner_exit_fullscreen": "Sair do ecrã inteiro",
   "js.banner_anon": "anónimo"
 }

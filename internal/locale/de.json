@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Ein Themen- oder Orts-Seitengespräch abspalten",
   "js.banner_chat_chan": "Gespräch {chan}",
   "js.banner_minimize": "In die untere Leiste minimieren",
+  "js.banner_fullscreen": "Vollbild",
+  "js.banner_exit_fullscreen": "Vollbild verlassen",
   "js.banner_anon": "anonym"
 }

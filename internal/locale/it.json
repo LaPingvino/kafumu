@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Crea una chat laterale su un argomento o luogo",
   "js.banner_chat_chan": "Conversazione {chan}",
   "js.banner_minimize": "Riduci nella barra in basso",
+  "js.banner_fullscreen": "Schermo intero",
+  "js.banner_exit_fullscreen": "Esci da schermo intero",
   "js.banner_anon": "anonimo"
 }

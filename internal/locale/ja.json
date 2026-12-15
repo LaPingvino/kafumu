@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "話題か場所の横スレッドを作る",
   "js.banner_chat_chan": "{chan} でチャット",
   "js.banner_minimize": "下のバーに最小化",
+  "js.banner_fullscreen": "全画面",
+  "js.banner_exit_fullscreen": "全画面を終了",
   "js.banner_anon": "匿名"
 }

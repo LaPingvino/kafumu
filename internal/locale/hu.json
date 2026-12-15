@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Téma vagy hely külön beszélgetésbe fűzése",
   "js.banner_chat_chan": "Csevegés: {chan}",
   "js.banner_minimize": "Kis méret az alsó sávba",
+  "js.banner_fullscreen": "Teljes képernyő",
+  "js.banner_exit_fullscreen": "Kilépés a teljes képernyőről",
   "js.banner_anon": "névtelen"
 }

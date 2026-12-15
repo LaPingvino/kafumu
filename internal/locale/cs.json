@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Vytáhnout téma nebo místo do vedlejšího chatu",
   "js.banner_chat_chan": "Konverzace {chan}",
   "js.banner_minimize": "Minimalizovat do dolní lišty",
+  "js.banner_fullscreen": "Celá obrazovka",
+  "js.banner_exit_fullscreen": "Ukončit celou obrazovku",
   "js.banner_anon": "anonym"
 }

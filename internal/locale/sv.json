@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Dra ut ett ämne eller en plats som sidochatt",
   "js.banner_chat_chan": "Chatt {chan}",
   "js.banner_minimize": "Minimera till bottenraden",
+  "js.banner_fullscreen": "Helskärm",
+  "js.banner_exit_fullscreen": "Avsluta helskärm",
   "js.banner_anon": "anonym"
 }

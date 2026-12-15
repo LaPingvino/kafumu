@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Buat obrolan sampingan topik atau tempat",
   "js.banner_chat_chan": "Obrolan {chan}",
   "js.banner_minimize": "Kecilkan ke bilah bawah",
+  "js.banner_fullscreen": "Layar penuh",
+  "js.banner_exit_fullscreen": "Keluar layar penuh",
   "js.banner_anon": "anonim"
 }

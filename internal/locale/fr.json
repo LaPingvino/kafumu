@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Créer une conversation à côté, sujet ou lieu",
   "js.banner_chat_chan": "Discussion {chan}",
   "js.banner_minimize": "Réduire dans la barre du bas",
+  "js.banner_fullscreen": "Plein écran",
+  "js.banner_exit_fullscreen": "Quitter le plein écran",
   "js.banner_anon": "anonyme"
 }

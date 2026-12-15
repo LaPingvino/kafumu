@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "주제나 장소 옆 대화 만들기",
   "js.banner_chat_chan": "{chan} 채팅",
   "js.banner_minimize": "아래 바로 최소화",
+  "js.banner_fullscreen": "전체 화면",
+  "js.banner_exit_fullscreen": "전체 화면 종료",
   "js.banner_anon": "익명"
 }

@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Вынести отдельный разговор темы или места",
   "js.banner_chat_chan": "Чат {chan}",
   "js.banner_minimize": "Свернуть в нижнюю панель",
+  "js.banner_fullscreen": "Во весь экран",
+  "js.banner_exit_fullscreen": "Выйти из полноэкранного режима",
   "js.banner_anon": "аноним"
 }

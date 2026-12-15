@@ -117,6 +117,28 @@ try {
   check("personal window beside main", !!row.win && !row.win.hidden &&
     row.win.r <= row.mainL + 1 && row.mainOpen,
     JSON.stringify(row));
+  // Ticket #41: ⛶ full screen on main and on the personal window,
+  // toggling back to the exact dock slot; Escape exits full screen.
+  await ev("document.querySelector('.banner-full').click()");
+  await sleep(400);
+  const fs = await ev(`(()=>{const r=document.querySelector('.chat-main').getBoundingClientRect();
+    return {w:r.width,h:r.height,vw:innerWidth,vh:innerHeight,
+      pressed:document.querySelector('.banner-full').getAttribute('aria-pressed')};})()`);
+  check("main fullscreen fills screen", Math.abs(fs.w-fs.vw)<2 && Math.abs(fs.h-fs.vh)<2 && fs.pressed==="true", JSON.stringify(fs));
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await sleep(400);
+  check("main Escape exits fullscreen, stays open", await ev(
+    "document.body.classList.contains('chat-open') && !document.querySelector('.chat-main').classList.contains('chat-fullscreen')"));
+  await ev("document.querySelector('.chat-window[data-thread=\"r:0123456789\"] .win-full').click()");
+  await sleep(400);
+  const pf = await ev(`(()=>{const w=document.querySelector('.chat-window[data-thread="r:0123456789"]');
+    const r=w.getBoundingClientRect();
+    return {w:r.width,h:r.height,vw:innerWidth,vh:innerHeight,mainOpen:document.body.classList.contains('chat-open')};})()`);
+  check("personal fullscreen fills screen", Math.abs(pf.w-pf.vw)<2 && Math.abs(pf.h-pf.vh)<2 && pf.mainOpen, JSON.stringify(pf));
+  await ev("document.querySelector('.chat-window[data-thread=\"r:0123456789\"] .win-full').click()");
+  await sleep(400);
+  check("personal back in dock slot", await ev(`(()=>{const w=document.querySelector('.chat-window[data-thread="r:0123456789"]');
+    const r=w.getBoundingClientRect(); return !w.classList.contains('chat-fullscreen') && r.width>=330 && r.width<=350;})()`));
   await ev("window.kafumuChat.close('r:0123456789')");
   await sleep(400);
   check("main survives personal close", await ev(

@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "分出一個話題或地點旁聊",
   "js.banner_chat_chan": "聊天 {chan}",
   "js.banner_minimize": "最小化到底部列",
+  "js.banner_fullscreen": "全螢幕",
+  "js.banner_exit_fullscreen": "退出全螢幕",
   "js.banner_anon": "匿名"
 }

@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Άνοιξε ξεχωριστή κουβέντα θέματος ή μέρους",
   "js.banner_chat_chan": "Τσατ {chan}",
   "js.banner_minimize": "Μείωσε στην κάτω μπάρα",
+  "js.banner_fullscreen": "Πλήρης οθόνη",
+  "js.banner_exit_fullscreen": "Έξοδος από πλήρη οθόνη",
   "js.banner_anon": "ανώνυμος"
 }

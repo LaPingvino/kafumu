@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Træk et emne eller sted ud som sidechat",
   "js.banner_chat_chan": "Samtale {chan}",
   "js.banner_minimize": "Minimer til bundlinjen",
+  "js.banner_fullscreen": "Fuld skærm",
+  "js.banner_exit_fullscreen": "Afslut fuld skærm",
   "js.banner_anon": "anonym"
 }

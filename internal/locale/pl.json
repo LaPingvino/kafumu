@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Wyciągnij temat lub miejsce jako czat poboczny",
   "js.banner_chat_chan": "Czat {chan}",
   "js.banner_minimize": "Zminimalizuj do dolnego paska",
+  "js.banner_fullscreen": "Pełny ekran",
+  "js.banner_exit_fullscreen": "Wyjdź z pełnego ekranu",
   "js.banner_anon": "anonim"
 }

@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Maak een zijgesprek over een onderwerp of plek",
   "js.banner_chat_chan": "Gesprek {chan}",
   "js.banner_minimize": "Minimaliseer naar de balk onderin",
+  "js.banner_fullscreen": "Volledig scherm",
+  "js.banner_exit_fullscreen": "Volledig scherm verlaten",
   "js.banner_anon": "anoniem"
 }

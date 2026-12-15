@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Tách chủ đề hoặc địa điểm thành trò chuyện bên",
   "js.banner_chat_chan": "Trò chuyện {chan}",
   "js.banner_minimize": "Thu nhỏ xuống thanh dưới",
+  "js.banner_fullscreen": "Toàn màn hình",
+  "js.banner_exit_fullscreen": "Thoát toàn màn hình",
   "js.banner_anon": "ẩn danh"
 }

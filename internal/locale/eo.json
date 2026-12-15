@@ -1060,5 +1060,7 @@
   "js.banner_add_side_title": "Fadenigi teman aŭ lokan flankan konversacion",
   "js.banner_chat_chan": "Babilo {chan}",
   "js.banner_minimize": "Malgrandigi al la malsupra breto",
+  "js.banner_fullscreen": "Plenekrana",
+  "js.banner_exit_fullscreen": "Eliri plenekranon",
   "js.banner_anon": "anonima"
 }
