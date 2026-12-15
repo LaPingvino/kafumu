@@ -1,14 +1,26 @@
-// Chat windows on every page (85c, 88a): a contact's chat or a private
-// answer opens right where you are. On a desktop they dock at the bottom,
-// side by side, and come back on the next page (which ones is kept on this
-// device); on a phone one fills the screen until ← closes it.
+// Chat windows on every page (85c, 88a): a contact's chat, a private
+// answer or a CoffeeBucks group board opens right where you are. They
+// live in the same bottom bar as main + side chats (banner.js draws the
+// chips from kafumu.openChats): ▁ minimises a window into that bar,
+// its chip brings it back, opening main minimises these and vice
+// versa — one chat surface at a time, whatever kind of chat it is.
+// On a desktop windows dock at the bottom; on a phone one fills the
+// screen as its own page, its chip waiting in the bar.
 (function () {
   "use strict";
   var T = window.KAFUMU_T || {}, KEY = "kafumu.openChats", W = 356;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function desktop() { return window.matchMedia("(min-width: 800px)").matches; }
   function saved() { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(desktop() ? order : [])); } catch (e) {} }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(order)); } catch (e) {} }
+  // Bottom-bar state shared with banner.js: titles + which are minimised.
+  function titles() { try { return JSON.parse(localStorage.getItem("kafumu.openChatTitles") || "{}"); } catch (e) { return {}; } }
+  function rememberTitle(key, title) { try { var t = titles(); t[key] = String(title).slice(0, 60); localStorage.setItem("kafumu.openChatTitles", JSON.stringify(t)); } catch (e) {} }
+  function minSet() { try { return JSON.parse(localStorage.getItem("kafumu.minChats") || "[]"); } catch (e) { return []; } }
+  function saveMin(a) { try { localStorage.setItem("kafumu.minChats", JSON.stringify(a)); } catch (e) {} }
+  function announce() { window.dispatchEvent(new CustomEvent("kafumu:chats-changed")); }
+  function minimise(key) { var m = minSet(); if (m.indexOf(key) < 0) { m.push(key); saveMin(m); } layout(); announce(); }
+  function unminimise(key) { saveMin(minSet().filter(function (k) { return k !== key; })); }
 
   // need loads what a chat needs on pages that don't have it yet.
   var loading;
@@ -40,20 +52,26 @@
   // layout: on a desktop as many as fit from the right (the oldest closes),
   // on a phone only the newest.
   function layout() {
-    var d = desktop(), fit = Math.max(1, Math.floor((window.innerWidth - 16) / W));
-    while (order.length > (d ? fit : 1)) { var gone = order.shift(); if (wins[gone]) { wins[gone].remove(); delete wins[gone]; } }
+    var d = desktop(), fit = Math.max(1, Math.floor((window.innerWidth - 16) / W)), min = minSet();
+    var visible = order.filter(function (k) { return min.indexOf(k) < 0; });
+    while (visible.length > (d ? fit : 1)) { var gone = visible.shift(); if (min.indexOf(gone) < 0) min.push(gone); }
+    saveMin(min);
+    var vi = 0;
     Object.keys(wins).forEach(function (k) {
-      var i = order.indexOf(k), w = wins[k];
-      w.hidden = i < 0;
-      w.style.right = d && i >= 0 ? (16 + (order.length - 1 - i) * W) + "px" : "";
+      var w = wins[k], show = order.indexOf(k) >= 0 && min.indexOf(k) < 0;
+      w.hidden = !show;
+      w.style.right = d && show ? (16 + (visible.length - 1 - vi++) * W) + "px" : "";
     });
-    document.body.classList.toggle("chat-open", order.length > 0 && !d);
+    // body.chat-open belongs to the main chat (banner.js); personal /
+    // CoffeeBucks windows get their own class so they never fight it.
+    document.body.classList.toggle("chat-dock-open", visible.length > 0);
     persist();
   }
   function close(key) {
     order = order.filter(function (k) { return k !== key; });
+    unminimise(key);
     if (wins[key]) { wins[key].remove(); delete wins[key]; }
-    layout();
+    layout(); announce();
     window.dispatchEvent(new CustomEvent("kafumu:chat-closed", { detail: key }));
   }
   var page = document.getElementById("chat-page"); // /chat?k=…: this chat is the page
@@ -93,7 +111,8 @@
           return;
         }
         var b = el("div", "bubble" + (n.mine ? " me" : ""), "");
-        if (n.author) b.appendChild(el("div", "dim small", "@" + n.author));
+        var nk = ""; (n.tags||[]).forEach(function(t){ if (t.indexOf("nick")===0) nk=t.slice(4); });
+        if (n.author || nk) b.appendChild(el("div", "dim small", n.author ? "@" + n.author : "<" + nk + ">"));
         b.appendChild(document.createTextNode(text));
         b.title = new Date(n.at).toLocaleString(window.KAFUMU_LOCALE);
         log.appendChild(b);
@@ -117,7 +136,8 @@
       if (!text) return;
       sendBtn.disabled = input.disabled = true; st.textContent = "…";
       var asMe = localStorage.getItem("kafumu.postAsMe") !== "0";
-      window.kafumuOLN.post(text, "#re" + rid, 4, function (n) { st.textContent = (T.oln_working || "{n}").replace("{n}", n); }, 0, asMe).then(function (n) {
+      window.kafumuOLN.post(text, "#re" + rid + (function(){ try{ var c=localStorage.getItem("kafumu.lastCell")||"", n=localStorage.getItem("kafumu.nick")||"";
+        return (/^[0-9a-z]{6}$/.test(c) ? " #geo"+c : "") + (/^[a-z0-9][a-z0-9_-]{1,23}$/.test(n) ? " #nick"+n : ""); }catch(e){ return ""; } })(), 4, function (n) { st.textContent = (T.oln_working || "{n}").replace("{n}", n); }, 0, asMe).then(function (n) {
         n.mine = true; mine.push(n); input.value = ""; st.textContent = ""; return load();
       }, function () { st.textContent = T.oln_failed || "!"; }).then(function () { sendBtn.disabled = input.disabled = false; input.focus(); });
     };
@@ -209,6 +229,7 @@
   }
   function win(key, asPage, title, chat) {
     var kind = key.slice(0, 2), id = key.slice(2);
+    rememberTitle(key, title);
     {
       var w = el("div", "chat-window"); w.dataset.thread = key;
       w.setAttribute("role", "dialog");
@@ -224,6 +245,12 @@
       head.appendChild(back); head.appendChild(el("strong", "", title));
       if (kind === "c:") { var card = el("a", "dim small", "🪪 " + (T.contact_card || "Card")); card.href = "/contacts#c-" + encodeURIComponent(id); head.appendChild(card); }
       if (kind === "b:") { var gc = el("a", "dim small", "👥 " + (T.group_card || "Group")); gc.href = "/groups?g=" + encodeURIComponent(id) + "#g-" + encodeURIComponent(id); gc.dataset.page = "1"; head.appendChild(gc); }
+      if (!asPage && kind !== "r:") { // ▁ minimises into the shared bottom bar
+        var minB = el("button", "win-back", "▁"); minB.type = "button";
+        minB.title = "Minimize to the bottom bar"; minB.setAttribute("aria-label", minB.title);
+        minB.onclick = function () { minimise(key); };
+        head.appendChild(minB);
+      }
       if (!asPage) { // a docked window pops out into its own page
         var pop = el("a", "dim small pop-out", "⤢"); pop.href = chatURL(key); pop.dataset.page = "1";
         pop.title = T.pop_out || "Open as a page"; pop.setAttribute("aria-label", pop.title);
@@ -273,12 +300,17 @@
     if (title && key.slice(0, 2) === "r:") {
       try { var ts = JSON.parse(localStorage.getItem("kafumu.threadTitles") || "{}"); ts[key.slice(2)] = String(title).slice(0, 60); var ks = Object.keys(ts); if (ks.length > 200) delete ts[ks[0]]; localStorage.setItem("kafumu.threadTitles", JSON.stringify(ts)); } catch (e) {}
     }
-    if (!desktop()) { location.href = chatURL(key); return Promise.resolve(null); } // a phone: the chat's own page
+    unminimise(key);
+    if (focus !== false) window.dispatchEvent(new CustomEvent("kafumu:personal-open")); // main steps aside
+    if (!desktop()) { // a phone: the chat's own page, chip waiting in the bottom bar
+      order = order.filter(function (k) { return k !== key; }).concat([key]); persist(); announce();
+      location.href = chatURL(key); return Promise.resolve(null);
+    }
     return need().then(function () {
       order = order.filter(function (k) { return k !== key; }).concat([key]);
       return wins[key] ? wins[key] : build(key).then(function (w) { if (w) wins[key] = w; else order = order.filter(function (k) { return k !== key; }); return w; });
     }).then(function (w) {
-      layout();
+      layout(); announce();
       if (w && focus !== false) { var inp = w.querySelector(".chat-form input"); if (inp) inp.focus({ preventScroll: true }); }
       return w;
     });
@@ -311,14 +343,25 @@
     if (meetup) setMeetup(rid, meetup);
     return need().then(function () { var t = replyThread(rid); t.thread.classList.add("inline-chat"); box.appendChild(t.thread); return t; });
   }
-  window.kafumuChat = { open: open, close: close, keyOf: keyOf, inline: inline, isOpen: function (key) { return order.indexOf(key) >= 0; } };
+  window.kafumuChat = { open: open, close: close, keyOf: keyOf, inline: inline, minimise: minimise,
+    isOpen: function (key) { return order.indexOf(key) >= 0; },
+    list: function () { return order.slice(); } };
+  // Opening main / a side chat minimises personal + CoffeeBucks windows
+  // into the same bottom bar (one surface at a time).
+  window.addEventListener("kafumu:main-open", function () {
+    var m = minSet(); order.forEach(function (k) { if (m.indexOf(k) < 0) m.push(k); });
+    saveMin(m); layout(); announce();
+  });
   // On /chat?k=…, this chat is the page.
   var pageKey = page ? new URLSearchParams(location.search).get("k") || "" : "";
   if (page) need().then(function () { return pageKey ? build(pageKey, true) : null; }).then(function (w) {
     if (!w) document.getElementById("chat-missing").hidden = false;
     else { var inp = w.querySelector(".chat-form input"); if (inp) inp.focus({ preventScroll: true }); }
   });
-  // The chats you had open come back on this page (desktop only).
-  var was = desktop() ? saved().filter(function (k) { return k !== pageKey; }) : [];
-  was.reduce(function (p, k) { return p.then(function () { return open(k, false); }); }, Promise.resolve()).catch(function () {});
+  // The chats you had open come back on this page: docked windows on
+  // desktop; on a phone their chips wait in the bottom dock bar
+  // (opening one is its own page there, so don't navigate on load).
+  var was = saved().filter(function (k) { return k !== pageKey; });
+  if (desktop()) was.reduce(function (p, k) { return p.then(function () { return open(k, false); }); }, Promise.resolve()).catch(function () {});
+  else if (was.length) announce();
 })();

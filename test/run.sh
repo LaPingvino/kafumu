@@ -27,6 +27,11 @@ if command -v chromium >/dev/null 2>&1 && [ -z "$SKIP_BROWSER" ]; then
   trap 'kill $pid $pid2 2>/dev/null' EXIT
   sleep 1
   node test/browser_test.mjs http://localhost:18082
+  # Phone-width chat geometry (ticket #39): the visual contract that
+  # screenshots used to check by eye. CHROME_BIN may point at a
+  # chrome-headless-shell where bundled chromium cannot start.
+  node test/chat_visual_test.mjs http://localhost:18082
+  node test/chat_interaction_test.mjs http://localhost:18082
 fi
 # Passkeys with Chrome's virtual authenticator.
 if command -v chromium >/dev/null 2>&1 && [ -z "$SKIP_BROWSER" ]; then

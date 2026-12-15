@@ -192,6 +192,23 @@ func (s *Service) HandleStream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "want ?cell=<6-char #geo cell>", http.StatusBadRequest)
 		return
 	}
+	if thread := strings.ToLower(r.URL.Query().Get("thread")); thread != "" {
+		if !reTag.MatchString("re" + thread) {
+			http.Error(w, "want ?thread=<10-hex reply id>", http.StatusBadRequest)
+			return
+		}
+		st, err := s.StreamThread(r.Context(), thread)
+		if err != nil {
+			log.Printf("oln: stream thread: %v", err)
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", MaxAge())
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		json.NewEncoder(w).Encode(st)
+		return
+	}
 	subject := strings.TrimPrefix(strings.ToLower(r.URL.Query().Get("subject")), "#")
 	if subject != "" && !isSubject(subject) {
 		http.Error(w, "want ?subject=<tag>", http.StatusBadRequest)

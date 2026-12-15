@@ -76,10 +76,51 @@ small { font-size: .85em; }
 
 /* Header bar */
 .headerbar {
-  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: .5rem;
-  min-height: 47px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top));
+  position: sticky; top: 0; z-index: 50; display: flex; flex-direction: column;
+  padding: 6px 8px 0; padding-top: max(6px, env(safe-area-inset-top));
   background: var(--header-bg); color: var(--header-fg); box-shadow: 0 2px 14px var(--shade);
 }
+.header-row { display: flex; align-items: center; gap: .5rem; min-height: 35px; width: 100%; min-width: 0; }
+.header-row > * { flex-shrink: 0; }
+.header-row .title { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.header-row select { flex-shrink: 1; min-width: 0; width: auto; max-width: 11em; }
+#ticker-toggle { opacity: .75; } #ticker-toggle[aria-expanded="true"] { opacity: 1; background: var(--amber); border-radius: 999px; }
+/* Rolling OLN ticker: part of the header bar itself, same colour,
+   no card of its own to clash with the info strips below it. */
+#ticker {
+  display: flex; gap: .6em; align-items: baseline; min-height: 1.5em;
+  padding: 2px 8px 6px; font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: .8rem; white-space: nowrap; overflow: hidden;
+  border-top: 1px solid rgba(255,255,255,.22);
+}
+#ticker.off { display: none; }
+.ticker-chan { font-weight: 700; color: var(--amber); flex: none; min-width: 10.5em; max-width: 46vw;
+  overflow: hidden; text-overflow: ellipsis; text-align: left;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 1px 10px; }
+.ticker-line { flex: 1 1 auto; min-width: 0; overflow: hidden; opacity: .95;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer;
+  white-space: nowrap; }
+/* Messages scroll right -> left, continuously; duplicated copy makes
+   the loop seamless. Hover/focus pauses it to read or click. */
+.ticker-track { display: inline-flex; white-space: nowrap; will-change: transform;
+  animation: ticker-scroll 30s linear infinite; }
+.ticker-copy { flex: none; }
+.ticker-line:hover .ticker-track, .ticker-line:focus-visible .ticker-track { animation-play-state: paused; }
+@keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
+/* Theme picker: labelled, in the top bar on every page (header only, not in chat) */
+.theme-pick { display: inline-flex; align-items: center; gap: 2px; flex: none; font-size: .95rem; }
+.theme-pick select { width: auto; max-width: 8.2em; min-height: 34px; padding: 4px 6px; font-size: .85rem; }
+.headerbar .theme-pick select { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; }
+@media (max-width: 559px) { .ticker-chan { min-width: 8.5em; }
+  /* Phone: theme picker is just its icon (selected theme emoji);
+     the dropdown still lists Sunny/White/Cheery in full.
+     Specificity must beat the later .headerbar select rules. */
+  .headerbar .theme-pick { font-size: 0; gap: 0; margin: 0; }
+  .headerbar .theme-pick select.chat-theme-sel {
+    width: 2.1rem; min-width: 2.1rem; max-width: 2.1rem; flex: none;
+    margin: 0; padding: 4px 0; font-size: 1rem; text-align: center;
+    text-align-last: center; appearance: none; -webkit-appearance: none; } }
 .headerbar .title { font-weight: 800; color: var(--header-fg); padding: 0 .5rem; white-space: nowrap; }
 .headerbar .title:hover { text-decoration: none; }
 .headerbar select { margin-left: auto; color: var(--header-fg); }
@@ -253,8 +294,8 @@ article ul { padding-left: 1.2rem; }
 .install-bar .text { flex: 1; }
 .install-bar button { background: rgba(255,255,255,.2); color: inherit; }
 /* The newcomer's line (82a): the same full-width bar, quieter than the install one. */
-.intro-bar { background: color-mix(in srgb, var(--accent-bg) 16%, var(--window-bg)); color: var(--fg); border-bottom: 1px solid var(--border); }
-.intro-bar button { background: var(--button-bg); color: var(--fg); }
+.intro-bar { background: var(--header-bg); color: var(--header-fg); }
+.intro-bar button { background: rgba(255,255,255,.2); color: inherit; } .intro-bar a { color: var(--amber); }
 @media print { .headerbar, .switcher, footer, .install-bar, .noprint { display: none !important; } body { background: #fff; padding: 0; } }
 .badge-sheet { text-align: center; }
 .badge-sheet .qr { width: min(80vw, 9cm); }
@@ -417,9 +458,9 @@ li.flash { animation: kf-flash 2.2s ease-out; border-radius: var(--radius); }
 /* Chat windows (85c): full screen on a phone, docked at the bottom on a desktop. */
 .chat-window { position: fixed; inset: 0; z-index: 60; background: var(--window-bg); display: flex; flex-direction: column; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
 .chat-window[hidden] { display: none; }
-.chat-window .win-head { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
-.chat-window .win-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-window .win-back { background: var(--button-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 2px 12px; margin: 0; width: auto; }
+.chat-window .win-head, .chat-main .win-head { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.chat-window .win-head strong, .chat-main .win-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-window .win-back, .chat-main .win-back { background: var(--button-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 2px 12px; margin: 0; width: auto; }
 .chat-window .chat { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; }
 .chat-window .chat[hidden] { display: none; }
 .chat-window .chat-log { flex: 1; overflow-y: auto; max-height: none; order: 1; }
@@ -603,38 +644,295 @@ html.returning #entry, html:not(.returning) #mine { display: none; }
   background: var(--accent-bg); color: var(--accent-fg); font-weight: 700; display: grid; place-items: center; font-size: .9rem; }
 .how li span { color: var(--dim); }
 
-/* The constant conversation (chat banner): IRC manners, Kafumu clothes —
-   the same sunny variables, card radius and pill shapes as everything
-   else; only the log lines are monospace, the way IRC taught us. */
-#banner {
-  max-width: 720px; margin: 10px auto 0; padding: 8px 14px 10px;
-  background: var(--card-bg); border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border), 0 6px 20px -8px var(--shade);
+/* Chat is its own full-screen view, opened from the top bar:
+   body.chat-open hides the overview (main + footer) entirely, so
+   chat and overview are never on screen together. The header stays
+   (clicking the top bar again / ✕ / ▁ returns), side bar floats
+   above the chat, and --chat-top (measured in banner.js) is the
+   header height the chat starts under. */
+.chat-main {
+  position: fixed; left: 0; right: 0; top: var(--chat-top, 96px); z-index: 30;
+  /* Fill naturally down to the mobile bottom tab bar (measured as
+     --chat-bottom / --chat-h in banner.js, visualViewport-aware so
+     the input rides above the keyboard instead of under it). */
+  height: var(--chat-h, calc(100dvh - var(--chat-top, 96px)));
+  overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; gap: 2px;
+  margin: 0; padding: 0 max(12px, calc((100vw - 860px) / 2)) 8px;
+  background: var(--window-bg); /* like a personal chat page */
 }
-@media (max-width: 719px) { #banner { margin: 8px 8px 0; } }
-.banner-head { display: flex; align-items: center; gap: 8px; }
-.banner-topic { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.chat-open) .chat-main { display: none; }
+body.chat-open { overflow: hidden; }
+body.chat-open main, body.chat-open footer { display: none; }
+/* Main-page chat toggle bar + toggles on overview elements. */
+.chat-toggle-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.chat-toggle-main { font-size: 1.05rem; padding: .55em 1.1em; }
+.feed-chat-toggle { margin: 8px 0; }
+[data-open-chat] .when-open { display: none; }
+body.chat-open [data-open-chat] .when-open { display: inline; }
+body.chat-open [data-open-chat] .when-closed { display: none; }
+@media (min-width: 800px) { body.chat-open.has-sides .chat-main { padding-bottom: 58px; } }
+/* Phone: like a personal chat page — no dock chip bar over the chat,
+   chips wait in the bar, bottom tabs stay, input above them. */
+@media (max-width: 799px) { body.chat-open #side-bar { display: none; } }
+body.chat-open #side-bar { bottom: calc(var(--chat-bottom, 52px) + 6px); }
+body.chat-open.chat-keyboard .switcher.bottom, body.chat-open.chat-keyboard #side-bar { display: none; }
+body.chat-open.chat-keyboard .chat-main { padding-bottom: 10px; }
+.banner-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.banner-topic { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
 .banner-topic strong { color: var(--accent); }
 .banner-scope { color: var(--dim); font-size: .9em; }
-.banner-toggle { background: var(--button-bg); color: var(--fg); border-radius: 99px; padding: 2px 10px; }
-#banner.closed .banner-log, #banner.closed .banner-form { display: none; }
+.banner-meet { flex: none; white-space: nowrap; }
+.banner-invite { margin: 0; }
+/* Big chat: vertical log, newest at the bottom (only the top-bar
+   ticker scrolls sideways). */
 .banner-log {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: .86rem; line-height: 1.45; max-height: 11.5em; overflow-y: auto;
-  padding: 6px 2px; scrollbar-width: thin;
+  flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: 8px 4px; background: var(--border); border-radius: var(--radius);
+  display: flex; flex-direction: column; justify-content: flex-end;
 }
-.banner-line { display: flex; gap: .5em; padding: 1px 4px; border-radius: 8px; cursor: pointer; }
+.banner-log .bubble { cursor: pointer; }
+.banner-topic { padding: 2px 2px 0; }
+.banner-log.scrolls { justify-content: flex-start; }
+.banner-log.few { justify-content: center; }
+.banner-log.few .banner-sys { text-align: center; font-size: 1rem; }
+@media (max-width: 559px) {
+  .banner-topic { flex-basis: 100%; white-space: normal; }
+  .banner-invite { font-size: .82rem; }
+}
+.banner-line { display: flex; gap: .5em; padding: 1px 4px; border-radius: 8px; cursor: pointer; min-width: 0; }
 .banner-line:hover { background: var(--button-bg); }
+.banner-pending { opacity: .55; cursor: default; }
+.banner-pending .banner-text::after { content: " …"; color: var(--dim); }
 .banner-time { color: var(--dim); flex: none; }
 .banner-nick { color: var(--coral); font-weight: 700; flex: none; }
-.banner-text { overflow-wrap: anywhere; }
+.banner-text { overflow-wrap: anywhere; min-width: 0; }
 .banner-dist { color: var(--dim); }
-.banner-sys { color: var(--dim); font-style: italic; padding: 1px 4px; }
-.banner-form { margin: 4px 0 0; }
+.banner-replies { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.banner-sys { color: var(--dim); font-style: italic; padding: 1px 4px; overflow-wrap: anywhere; }
+.banner-form { margin: 6px 0 0; flex: none; }
 .banner-form input {
-  width: 100%; margin: 0; border-radius: 99px; padding: 8px 14px;
-  background: var(--view-bg); color: var(--fg); border: 1px solid var(--border);
-  font: inherit;
+  flex: 1; min-width: 0; margin: 0; border-radius: 99px; padding: 12px 16px; min-height: 48px;
+  background: var(--card-bg); color: var(--fg); border: 1px solid var(--border);
+  font: inherit; font-size: 16px; /* no iOS focus zoom */
 }
 .banner-form input:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
-@media print { #banner { display: none !important; } }
+@media print { #ticker, .chat-main { display: none !important; } }
+
+/* Chat themes: sunny (default), white base, cheery pocket-monster
+   colours (yellow/red/blue, no artwork). Slides = slow colour wash
+   drifting behind; attention elements = soft shapes floating slowly.
+   All motion stops for prefers-reduced-motion. */
+.chat-main > *:not(.chat-slides) { position: relative; z-index: 1; }
+.chat-slides { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit;
+  background: linear-gradient(120deg, transparent 30%, rgba(242,168,29,.12) 50%, transparent 70%);
+  background-size: 220% 220%; animation: chat-slide 26s ease-in-out infinite alternate; }
+@keyframes chat-slide { from { background-position: 0% 40%; } to { background-position: 100% 60%; } }
+.chat-slides i { position: absolute; border-radius: 50%; opacity: .35;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.9), var(--amber) 70%);
+  animation: chat-drift 18s ease-in-out infinite alternate; }
+.chat-slides i:nth-child(1){width:54px;height:54px;left:6%;top:12%}
+.chat-slides i:nth-child(2){width:26px;height:26px;left:82%;top:18%;animation-duration:23s;background:radial-gradient(circle at 35% 35%,#fff,var(--coral) 70%)}
+.chat-slides i:nth-child(3){width:38px;height:38px;left:70%;top:72%;animation-duration:29s}
+.chat-slides i:nth-child(4){width:18px;height:18px;left:16%;top:78%;animation-duration:21s;background:radial-gradient(circle at 35% 35%,#fff,var(--accent) 70%)}
+.chat-slides i:nth-child(5){width:70px;height:70px;left:88%;top:52%;animation-duration:33s;opacity:.22}
+.chat-slides i:nth-child(6){width:14px;height:14px;left:44%;top:8%;animation-duration:16s}
+@keyframes chat-drift { from { transform: translate(0,0); } to { transform: translate(26px,-34px); } }
+/* The theme switch recolours the whole page (html[data-chat-theme]),
+   not just the chat card — cream-to-white on one card read as "the
+   switch doesn't trigger", and in dark mode a white card kept light
+   text. Explicit theme wins over dark; high contrast keeps its own. */
+:root:not([data-theme="contrast"])[data-chat-theme="white"] {
+  color-scheme: light;
+  --window-bg: #ffffff; --window-bg-2: #f4f7f7; --view-bg: #ffffff; --card-bg: #ffffff;
+  --fg: rgba(23,43,43,.92); --dim: rgba(23,43,43,.62);
+  --header-bg: linear-gradient(120deg, #0b5f63 0%, #0f766e 55%, #d94f3d 135%);
+  --border: rgba(15,118,110,.22); --button-bg: rgba(15,118,110,.08); --button-hover: rgba(15,118,110,.16);
+  --accent: #0f766e; --coral: #e8503a; --amber: #f2a81d;
+}
+:root:not([data-theme="contrast"])[data-chat-theme="cheery"] {
+  color-scheme: light;
+  --window-bg: #fff3b0; --window-bg-2: #ffe29a; --view-bg: #fffbe8; --card-bg: #fffdf2;
+  --fg: rgba(35,32,10,.92); --dim: rgba(35,32,10,.64);
+  --header-bg: linear-gradient(120deg, #2a75bb 0%, #2a75bb 45%, #e3350d 130%);
+  --accent: #cc0000; --coral: #e3350d; --amber: #ffcb05;
+  --border: rgba(42,117,187,.35); --button-bg: rgba(255,203,5,.25); --button-hover: rgba(255,203,5,.45);
+}
+:root:not([data-theme="contrast"])[data-chat-theme="sunny"] .chat-main { background: var(--view-bg); }
+body, .chat-main, .headerbar { transition: background .35s ease, color .35s ease; }
+.chat-main[data-chat-theme="white"] { background: #ffffff; }
+.chat-main[data-chat-theme="white"] .banner-log { color: #17302e; }
+.chat-main[data-chat-theme="cheery"] { background: linear-gradient(160deg,#fff8d6,#ffffff 55%,#e3f0ff);
+  box-shadow: 0 0 0 3px #ffcb05, 0 0 0 5px #2a75bb; }
+.chat-main[data-chat-theme="cheery"] .banner-topic strong { color: #cc0000; }
+.chat-main[data-chat-theme="cheery"] .banner-nick { color: #2a75bb; }
+.chat-main[data-chat-theme="cheery"] .banner-meet { background: #ffcb05; color: #3a2a05; border: 2px solid #2a75bb; }
+.chat-main[data-chat-theme="cheery"] .chat-slides i { background: radial-gradient(circle at 50% 42%, #fff 0 34%, #222 35% 40%, #e3350d 41% 100%); opacity:.4; }
+@media (prefers-reduced-motion: reduce) { .chat-slides, .chat-slides i { animation: none; } }
+
+/* Channel menu under the ticker: everywhere / local / interests / place / topic */
+.ticker-chan { font: inherit; cursor: pointer; }
+.ticker-chan:hover { text-decoration: underline; }
+#chan-menu { background: var(--header-bg); color: var(--header-fg); padding: 4px 8px 10px;
+  border-top: 1px solid rgba(255,255,255,.22); font-size: .9rem; }
+#chan-menu[hidden] { display: none; }
+.chan-row { display: flex; gap: .6em; align-items: baseline; width: 100%; text-align: left;
+  background: none; border: 0; color: inherit; font: inherit; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.chan-row:hover, .chan-row.on { background: rgba(255,255,255,.16); }
+.chan-row-label { font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.chan-row-sub { opacity: .8; font-size: .85em; }
+.chan-head { opacity: .75; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; margin: 10px 8px 4px; }
+.chan-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 8px; }
+.chan-chip { background: rgba(255,255,255,.14); color: inherit; border: 1px solid rgba(255,255,255,.3);
+  border-radius: 999px; padding: 3px 10px; font: inherit; font-size: .85rem; cursor: pointer; }
+.chan-chip:hover, .chan-chip.on { background: var(--amber); color: #3a2a05; }
+.chan-form { display: flex; gap: 6px; padding: 2px 8px; max-width: 26rem; }
+.chan-form input { flex: 1; min-width: 0; min-height: 36px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.12); color: inherit; padding: 4px 12px; font: inherit; }
+.chan-form input::placeholder { color: inherit; opacity: .65; }
+.chan-go { background: var(--amber); color: #3a2a05; border: 0; border-radius: 999px; width: 40px; font: inherit; cursor: pointer; }
+@media print { #chan-menu { display: none !important; } }
+
+.banner-menu { background: var(--header-bg); color: var(--header-fg); border-radius: 12px;
+  padding: 4px 8px 10px; margin: 6px 0; font-size: .9rem; }
+.banner-menu[hidden] { display: none; }
+.banner-chan, .banner-nickbtn { flex: none; white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+/* Side chats bottom bar + minimised main */
+#side-bar { position: fixed; left: 0; right: 0; bottom: 52px; z-index: 40; display: flex; gap: 6px;
+  padding: 6px 8px; overflow-x: auto; background: var(--header-bg); color: var(--header-fg);
+  box-shadow: 0 -2px 14px var(--shade); }
+#side-bar[hidden] { display: none; }
+body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the footer */
+@media (min-width: 760px) { #side-bar { bottom: 0; } }
+.side-chip { flex: none; background: rgba(255,255,255,.14); color: inherit; border: 1px solid rgba(255,255,255,.3);
+  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .85rem; cursor: pointer;
+  font-family: ui-monospace, Menlo, Consolas, monospace; }
+.side-chip.on { background: var(--amber); color: #3a2a05; font-weight: 700; }
+/* Docked main chat: parked in the bar, visibly itself (▴ + room),
+   pulsing once when docked so it is clear where the chat went. */
+.side-chip.docked { box-shadow: inset 0 0 0 2px rgba(58,42,5,.45); }
+.side-chip.just-docked { animation: dock-pulse 1.6s ease-out; }
+@keyframes dock-pulse {
+  0%, 40% { box-shadow: 0 0 0 4px var(--amber); transform: translateY(-3px); }
+  100% { box-shadow: inset 0 0 0 2px rgba(58,42,5,.45); transform: none; } }
+@media (prefers-reduced-motion: reduce) { .side-chip.just-docked { animation: none; } }
+.side-chip.personal { font-family: inherit; }
+/* Docked personal/CoffeeBucks windows sit above the shared bottom bar. */
+@media (min-width: 800px) { body.has-sides .chat-window { bottom: 46px; } }
+.side-chip.fresh { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
+.side-x { margin-left: .5em; opacity: .7; } .side-x:hover { opacity: 1; }
+.banner-min, .banner-close { flex: none; }
+@media print { #side-bar { display: none !important; } }
+
+/* Unified buttons (Joop: simplify inconsistent buttons): one pill
+   shape/height/padding for header, ticker, chat head and dock bar.
+   Colour context differs (header vs page), geometry does not. */
+.headerbar .about-link, .headerbar .theme-pick select, .headerbar #lang,
+.ticker-chan, .banner-head .pill-sm, .side-chip, .chat-toggle-bar .pill-sm {
+  min-height: 34px; height: 34px; border-radius: 999px;
+  padding: 0 12px; font-size: .85rem; font-weight: 700; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: .35em;
+  box-sizing: border-box; white-space: nowrap; }
+.headerbar .about-link, .ticker-chan, .side-chip {
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); }
+.headerbar .about-link { min-width: 34px; padding: 0 8px; margin-left: 0; }
+.headerbar #lang { max-width: 7.5em; }
+.banner-head { gap: 6px; }
+.banner-head .pill-sm { background: var(--button-bg); border: 1px solid var(--border); box-shadow: none; }
+.banner-head .banner-meet { background: linear-gradient(120deg, var(--accent-bg), var(--coral) 160%); color: var(--accent-fg); border-color: transparent; }
+/* Dock button always visible on mobile: labelled, never squeezed out
+   by topic/meet (topic shrinks first, head wraps below it). */
+.banner-min, .banner-close { flex: none; min-width: 34px; }
+@media (max-width: 559px) {
+  .banner-head .banner-min { order: 5; }
+  .banner-head .banner-close { order: 6; }
+  .banner-meet { order: 4; }
+  #side-bar { bottom: calc(57px + env(safe-area-inset-bottom)); padding: 6px; }
+  .side-chip { padding: 0 10px; }
+  .headerbar .about-link { min-width: 32px; padding: 0 6px; }
+}
+
+/* Ticket #36: screenshot layout — bubbles clipped, header crowding.
+   Cause: flex log children shrank (flex-shrink default) instead of
+   scrolling, invite+topic ate height above the log, chat head wrapped
+   to two rows, header items squeezed the title to "Kafu…". */
+.chat-main { box-sizing: border-box; }
+.banner-log { justify-content: flex-end; }
+.banner-log > * { flex: 0 0 auto; }
+.banner-log.few { justify-content: flex-end; }
+.banner-topic, .banner-invite { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-main.has-lines .banner-invite { display: none; }
+@media (max-width: 559px) {
+  .header-row { gap: 4px; }
+  .headerbar .title { padding: 0 2px; flex: none; }
+  .headerbar a.about-link[href="/about"] { display: none; }
+  .headerbar #lang { max-width: 4.8em; padding: 0 4px; }
+  .headerbar .theme-pick select.chat-theme-sel { width: 34px; min-width: 34px; max-width: 34px; padding: 0; }
+  .banner-head { flex-wrap: nowrap; }
+  .banner-head .banner-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .banner-head .banner-nickbtn { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+  .banner-head .banner-meet { width: 40px; max-width: 40px; overflow: hidden; padding: 0; }
+  .banner-head .win-back { padding: 0 8px; }
+}
+
+/* Ticket #37: chat head crowding on phone, Meet truncated ("et sor").
+   Cause: Meet was squeezed to 40px with overflow hidden, clipping the
+   centred label both sides; back+title+picker+nick+meet+close cannot
+   fit one phone row. Phone head = back, title, nick, 🎲, ✕ — the
+   📍 picker duplicates the ticker channel pill right above, so it
+   hides on phone; Meet keeps its dice, label in title/aria. */
+@media (max-width: 559px) {
+  .banner-head .banner-chan { display: none; }
+  .banner-head .meet-label { display: none; }
+  .banner-head .banner-meet { width: 40px; min-width: 40px; font-size: 1.05rem; }
+  .banner-head .banner-nickbtn { max-width: 5.5em; padding: 0 8px; }
+  .banner-head .banner-title { font-size: 1rem; }
+  .headerbar .theme-pick select.chat-theme-sel {
+    appearance: none; -webkit-appearance: none; text-overflow: clip;
+    text-align: center; font-size: 1rem; padding-left: 2px; }
+}
+
+/* Ticket #38: CSS stretching (Joop screenshot 17:14).
+   Cause: .chat-log's max-height:50vh and flex-basis auto kept the
+   pale log panel hugging its bubble instead of stretching the full
+   chat height like a personal chat; header theme select centred
+   "☀️ Sunny" in 34px so a clipped "S" showed; language select was
+   squeezed to "Eng…"; chat title squeezed against the nick pill. */
+.chat-main .banner-log {
+  flex: 1 1 0; min-height: 0; max-height: none;
+  align-self: stretch; width: 100%; box-sizing: border-box;
+}
+.banner-head .banner-title { flex: 1 1 0; min-width: 0; }
+.banner-head .banner-nickbtn, .banner-head .banner-meet,
+.banner-head .banner-close, .banner-head .win-back { flex: none; }
+@media (max-width: 559px) {
+  .headerbar .theme-pick select.chat-theme-sel {
+    width: 32px; min-width: 32px; max-width: 32px;
+    padding: 0 0 0 7px; text-align: left; text-align-last: left;
+    overflow: hidden; font-size: .95rem; }
+  .headerbar #lang { flex: 1 1 auto; min-width: 0; max-width: 6.8em; }
+  .headerbar .about-link { min-width: 32px; width: 32px; padding: 0; }
+}
+
+/* Ticket #39: visual QA at 390px (headless Chrome, local = deployed
+   CSS byte-identical) — log was a 16px sliver even with lines.
+   Cause: .banner-topic flex:1 1 12rem was written for a row, but
+   .chat-main is a column, so the topic grew vertically (514px) and
+   starved the log; .banner-invite's nowrap min-content made it
+   610px wide, centred and clipped both sides over the log; the
+   nick pill max-width 5.5em centred-clipped 👤/✎. Only the log
+   may grow; topic/invite are one-line strips that shrink. */
+.chat-main .banner-topic, .chat-main .banner-invite {
+  flex: 0 1 auto; min-width: 0; max-width: 100%;
+}
+@media (max-width: 559px) {
+  .chat-main { padding-left: 8px; padding-right: 8px; }
+  .banner-head { gap: 5px; }
+  .banner-head .banner-meet, .banner-head .banner-close {
+    width: 36px; min-width: 36px; }
+  .banner-head .win-back { padding: 0 6px; }
+  .banner-head .banner-nickbtn {
+    max-width: 7.2em; padding: 0 8px; text-align: left; font-size: .85rem; }
+  .banner-head .banner-title { font-size: .95rem; }
+}

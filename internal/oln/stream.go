@@ -52,16 +52,25 @@ var streamScopes = []streamScope{
 // StreamLine is one banner line: a note without its raw proof-of-work
 // envelope, plus how far from the reader it was said.
 type StreamLine struct {
-	ID      string    `json:"id"`
-	Text    string    `json:"text"`
-	Cell    string    `json:"cell"`
-	Author  string    `json:"author,omitempty"`
+	ID     string `json:"id"`
+	Text   string `json:"text"`
+	Cell   string `json:"cell"`
+	Author string `json:"author,omitempty"`
+	// Nick is the display name an anonymous line claimed with a
+	// #nick<name> tag (IRC manners: unclaimed, changeable any time;
+	// a signed-in author's @name always wins over it).
+	Nick    string    `json:"nick,omitempty"`
 	Biz     string    `json:"biz,omitempty"`
 	Tags    []string  `json:"tags,omitempty"`
 	At      time.Time `json:"at"`
 	Expires time.Time `json:"expires"`
 	Via     string    `json:"via,omitempty"`
 	Patron  bool      `json:"patron,omitempty"`
+	// Reid is this line's comment-thread id (#re<reid>): clicking a line
+	// threads out its comments as a side chat, same id the feed uses.
+	Reid string `json:"reid,omitempty"`
+	// Replies counts live comments on this line (within the scan).
+	Replies int `json:"replies,omitempty"`
 	// Ring is the Chebyshev distance in cells from the reader's cell;
 	// -1 for placeless lines (and when the reader has no cell yet).
 	Ring int `json:"ring"`
@@ -105,6 +114,19 @@ func inScope(ring int, sc streamScope) bool {
 	return ring >= 0 && ring <= sc.Ring
 }
 
+// validNick: a claimed display name, IRC-shaped.
+func validNick(n string) bool {
+	if len(n) < 2 || len(n) > 24 {
+		return false
+	}
+	for _, r := range n {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
 // publicLine: what may appear in the constant conversation. Private pair
 // lines never; source (#feed) lines are plumbing, not conversation —
 // their news already backfills the home feed as cards.
@@ -141,12 +163,19 @@ func (s *Service) StreamSubject(ctx context.Context, cell, subject string, limit
 		ring int
 	}
 	var all []placed
+	replies := map[string]int{} // comment counts by parent reid
 	counts := map[string]int{}
 	for _, sc := range streamScopes {
 		counts[sc.Name] = 0
 	}
 	for _, n := range ns {
 		if !publicLine(n, now) || hidden[n.ID] {
+			continue
+		}
+		if n.Re != "" {
+			// A comment belongs to its thread (a side chat), not loose
+			// in the main conversation: count it on its parent instead.
+			replies[n.Re]++
 			continue
 		}
 		if subject != "" && !slices.Contains(n.Tags, subject) &&
@@ -177,18 +206,58 @@ func (s *Service) StreamSubject(ctx context.Context, cell, subject string, limit
 		}
 	}
 	// Chat order: oldest first. Keep the newest `limit` of them.
-	sort.Slice(in, func(i, j int) bool { return in[i].n.At.Before(in[j].n.At) })
+	// Stable: lines said in the same second keep store order instead
+	// of scrambling (seen in visual QA seeding a burst).
+	sort.SliceStable(in, func(i, j int) bool { return in[i].n.At.Before(in[j].n.At) })
 	if len(in) > limit {
 		in = in[len(in)-limit:]
 	}
 	out := &Stream{Subject: subject, Scope: chosen.Name, Ring: chosen.Ring, Target: StreamTarget,
 		Counts: counts, Lines: []StreamLine{}}
 	for _, p := range in {
-		out.Lines = append(out.Lines, StreamLine{
-			ID: p.n.ID, Text: p.n.Text, Cell: p.n.Cell, Author: p.n.Author,
-			Biz: p.n.Biz, Tags: p.n.Tags, At: p.n.At, Expires: p.n.ExpiresAt,
-			Via: p.n.Via, Patron: p.n.Patron, Ring: p.ring,
-		})
+		l := streamLine(p.n, p.ring)
+		l.Replies = replies[l.Reid]
+		out.Lines = append(out.Lines, l)
 	}
+	return out, nil
+}
+
+func streamLine(n *Note, ring int) StreamLine {
+	nick := ""
+	for _, t := range n.Tags {
+		if strings.HasPrefix(t, "nick") && validNick(t[4:]) {
+			nick = t[4:]
+		}
+	}
+	return StreamLine{
+		ID: n.ID, Text: n.Text, Cell: n.Cell, Author: n.Author, Nick: nick,
+		Biz: n.Biz, Tags: n.Tags, At: n.At, Expires: n.ExpiresAt,
+		Via: n.Via, Patron: n.Patron, Ring: ring, Reid: ReID("note", n.ID),
+	}
+}
+
+// StreamThread is one comment thread as a side chat: the live replies to
+// reid, oldest first, in the same line shape as the main stream — a
+// sidechat and a comment thread are the same thing, so they share the
+// surface, the bottom bar and the posting path. The parent line's text
+// travels with the chip on the device (its id is a hash, not a lookup).
+func (s *Service) StreamThread(ctx context.Context, reid string) (*Stream, error) {
+	now := s.Now()
+	ns, err := s.Store.RepliesTo(ctx, []string{reid}, now)
+	if err != nil {
+		return nil, err
+	}
+	hidden := s.hiddenSet(ctx)
+	out := &Stream{Scope: "thread", Ring: -1, Target: StreamTarget,
+		Counts: map[string]int{}, Lines: []StreamLine{}}
+	for _, n := range ns {
+		if hidden[n.ID] || n.Pair != "" || !n.ExpiresAt.After(now) {
+			continue
+		}
+		out.Lines = append(out.Lines, streamLine(n, -1))
+	}
+	sort.SliceStable(out.Lines, func(i, j int) bool { return out.Lines[i].At.Before(out.Lines[j].At) })
+	out.Counts["thread"] = len(out.Lines)
+	out.Counts["everywhere"] = len(out.Lines)
 	return out, nil
 }

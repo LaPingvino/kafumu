@@ -125,3 +125,24 @@ func TestStreamExcludesPrivateAndSources(t *testing.T) {
 		t.Fatalf("lines=%d, want 2 public only: %+v", len(st.Lines), st.Lines)
 	}
 }
+
+func TestStreamCommentsAreSidechatThreads(t *testing.T) {
+	parent := &Note{ID: "parentline1", Text: "coffee?", Cell: homeCell}
+	rid := ReID("note", parent.ID)
+	comment := &Note{Text: "yes!", Cell: homeCell, Re: rid, Tags: []string{"geo" + homeCell, "re" + rid, "nickjoop"}}
+	s := streamService(t, parent, comment)
+	st, err := s.StreamFor(context.Background(), homeCell, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Lines) != 1 || st.Lines[0].Reid != rid || st.Lines[0].Replies != 1 {
+		t.Fatalf("main lines=%+v, want parent only, reid %s, 1 reply", st.Lines, rid)
+	}
+	th, err := s.StreamThread(context.Background(), rid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Scope != "thread" || len(th.Lines) != 1 || th.Lines[0].Text != "yes!" || th.Lines[0].Nick != "joop" || th.Counts["thread"] != 1 {
+		t.Fatalf("thread=%+v", th)
+	}
+}

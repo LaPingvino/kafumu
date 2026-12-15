@@ -959,6 +959,15 @@
         saveChips(cf).then(function () { drawFilterChips(); });
       };
       box.appendChild(a);
+      // Element toggle: a tag chip filters, its 💬 companion steps
+      // into that subject's chat room (banner.js delegation).
+      if (c.kind === "tag" && !editChips) {
+        var cb = document.createElement("button");
+        cb.type = "button"; cb.className = "chip chip-chat"; cb.textContent = "💬";
+        cb.title = "Chat #" + c.value; cb.setAttribute("aria-label", "Chat #" + c.value);
+        cb.setAttribute("data-open-chat", ""); cb.setAttribute("data-chat-channel", "#" + c.value);
+        box.appendChild(cb);
+      }
     });
     // 🗣 +: any language. # +: any subject (pinned, then filtered).
     var langs = document.createElement("select");

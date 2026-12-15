@@ -1,4 +1,6 @@
 {{template "head" .}}
+{{/* Overview only: chat is its own full-screen view, opened from
+     the top bar (see base.html foot) — never chat + overview together. */}}
 <section id="here" data-cell="{{.Cell}}" data-guess="{{.GuessCell}}" data-guess-name="{{.GuessName}}">
   {{with .BrandInfo}}{{if .Tagline}}<p class="brand-tagline">{{.Tagline}}</p>{{end}}{{end}}
   <div id="guess" class="card events" style="padding:8px 16px" hidden>
@@ -8,6 +10,15 @@
       <button type="button" id="guess-pick" class="pill">{{t .Lang "guess.pick"}}</button></div>
     <p class="dim small">{{t .Lang "guess.note"}}</p>
   </div>
+  <!-- Chat toggle on the main page itself (not only the top bar):
+       join the conversation, meet someone, or pick a room. The
+       overview elements below carry the same toggle. -->
+  <div class="chat-toggle-bar" role="group" aria-label="Chat">
+    <button type="button" class="pill suggested chat-toggle-main" data-open-chat aria-expanded="false">💬 <span class="when-closed">Join the conversation</span><span class="when-open">Close chat</span></button>
+    <button type="button" class="pill" data-open-chat data-chat-meet>🎲 {{t .Lang "js.banner_meet"}}</button>
+    <button type="button" class="pill" data-open-chat data-chat-channel="">📍 Near me</button>
+    <button type="button" class="pill" data-open-chat data-chat-channel="everywhere">🌍 #everywhere</button>
+  </div>
   <div id="views" class="chips scroll-row"></div>
   <p class="muted" id="status"></p>
   <!-- The heading carries what's about the area itself (91c): ✎ changes it, ↗ shares it, and the
@@ -16,7 +27,8 @@
       <a id="cal-link" href="/cal/" title="{{ts .Lang "area.calendar_title"}}" aria-label="{{ts .Lang "area.calendar_title"}}">📅</a>
       <a id="rss-link" href="/rss/" title="{{ts .Lang "area.rss_title"}}" aria-label="{{ts .Lang "area.rss_title"}}" type="application/rss+xml">📰</a></span><span id="place-name"></span>
     <button type="button" id="change-area" class="head-btn" title="{{ts .Lang "area.change"}}" aria-label="{{ts .Lang "area.change"}}">✎</button><span class="tag-line"><span id="cell-tag"></span>
-    <a id="share" href="#" class="head-btn" title="{{ts .Lang "home.share"}}" aria-label="{{ts .Lang "home.share"}}">↗</a></span></h1>
+    <a id="share" href="#" class="head-btn" title="{{ts .Lang "home.share"}}" aria-label="{{ts .Lang "home.share"}}">↗</a>
+    <button type="button" class="head-btn" data-open-chat data-chat-channel="" title="Chat here" aria-label="Chat here">💬</button></span></h1>
   <!-- ✎ turns the heading into the place search (91f): type a place, use your location, or tap the map. -->
   <div id="place-edit" hidden>
     <div class="inline-row place-search">
@@ -46,6 +58,7 @@
       <p class="actions">
         <button type="button" id="say" class="pill suggested">💬 {{t .Lang "quick.say"}}</button>
         <button type="button" id="ask" class="pill">❓ {{t .Lang "quick.ask"}}</button>
+        <button type="button" class="pill" data-open-chat aria-expanded="false">💬 <span class="when-closed">Open chat</span><span class="when-open">Close chat</span></button>
         <button type="button" id="here-open" class="pill">📍 {{t .Lang "here.button"}}</button>
         {{if and .BrandInfo .BrandInfo.Button}}<button type="button" id="coffee" class="pill">{{.BrandInfo.Button}}</button>{{end}}
         <button type="button" id="learn" class="pill" hidden></button>
@@ -170,6 +183,9 @@
 </div>
 <p id="answers-link" class="actions" hidden><a href="/activity#answers" role="button" class="pill-sm"></a></p>
 <section id="feed-section">
+  <p class="actions feed-chat-toggle"><button type="button" class="pill-sm suggested" data-open-chat aria-expanded="false">💬 <span class="when-closed">Chat about what's here</span><span class="when-open">Close chat</span></button>
+    <button type="button" class="pill-sm" data-open-chat data-chat-channel="everywhere">🌍 #everywhere</button>
+    <button type="button" class="pill-sm" data-open-chat data-chat-meet>🎲 {{t .Lang "js.banner_meet"}}</button></p>
   <!-- Search what's here (91d): words narrow the list as you type; "#tag" + Enter becomes the filter. -->
   <input id="feed-search" type="search" class="feed-search" autocomplete="off" placeholder="🔍 {{ts .Lang "search.placeholder"}}" aria-label="{{ts .Lang "search.placeholder"}}">
   <div id="filter-chips" class="chips filter-chips scroll-row" role="group" hidden></div>

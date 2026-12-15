@@ -8,7 +8,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function browser(port) {
   const dir = mkdtempSync(join(tmpdir(), "kafumu-chr-"));
-  const proc = spawn("chromium", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${port}`,
+  const proc = spawn(process.env.CHROME_BIN || "chromium", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`,
     `--user-data-dir=${dir}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
   let target;
   for (let i = 0; i < 50 && !target; i++) {

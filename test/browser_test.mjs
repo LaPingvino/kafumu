@@ -368,7 +368,13 @@ try {
   await A.goto(base + "/?cell=8ccgqx");
   // (merged into the filter chips): a 🗣 Portuguese chip, and an event chip.
   await A.waitFor("[...document.querySelectorAll('#filter-chips .chip')].some(c => c.textContent.includes('ortugu') && c.href.includes('lang=por'))", "🗣 Portuguese filter chip", 20000);
-  await A.waitFor("[...document.querySelectorAll('#filter-chips .chip')].some(c => c.textContent.includes('#websummit'))", "#websummit event chip");
+  // Event chip only while the event runs (events.json: 2026-11-09..12);
+  // outside the window it must be absent, not a timeout.
+  const evDay = new Date().toISOString().slice(0, 10);
+  if (evDay >= "2026-11-09" && evDay <= "2026-11-12")
+    await A.waitFor("[...document.querySelectorAll('#filter-chips .chip')].some(c => c.textContent.includes('#websummit'))", "#websummit event chip");
+  else if (await A.evaluate("[...document.querySelectorAll('#filter-chips .chip')].some(c => c.textContent.includes('#websummit'))"))
+    throw new Error("#websummit chip shown outside its event window");
   await A.evaluate("[...document.querySelectorAll('#filter-chips .chip')].find(c => c.textContent.includes('ortugu')).click(); true");
   await A.waitFor("document.getElementById('place-name').textContent.startsWith('🗣')", "heading shows the language filter", 20000);
   await A.waitFor("!document.getElementById('filter-note').hidden && document.getElementById('filter-note').textContent.includes('here')", "filter says what it shows");
@@ -449,6 +455,7 @@ try {
 
   // Meetups: A makes an account on the way to hosting, B sees it in Around.
   await A.goto(base + "/meetups/new");
+  await A.waitFor("!!document.querySelector('form[action=\"/account/start\"]')", "account start form");
   await A.evaluate("document.querySelector('form[action=\"/account/start\"]').requestSubmit()");
   await A.waitFor("!!document.querySelector('a[href=\"/meetups/new\"].suggested')", "continue link after account");
   await A.goto(base + "/meetups/new");
@@ -679,6 +686,7 @@ try {
   const C = await browser(9335);
   try {
     await B.goto(base + "/account");
+    await B.waitFor("!!document.querySelector('form[action=\"/account/start\"]')", "B account start form");
     await B.evaluate("document.querySelector('form[action=\"/account/start\"]').requestSubmit()");
     await B.waitFor("!!document.querySelector('.magic input')", "B's account");
     const link = await B.evaluate("document.querySelector('.magic input').value");

@@ -42,9 +42,12 @@ is how you join it locally.
 Private pair lines never appear. Source (`#feed`) lines don't either:
 they are plumbing, and their news already backfills the home feed as
 cards. Everything else the site loads today — meetups, people, news,
-Bluesky, questions, coffee — stays where it is, as backfill under the
-conversation. The rework is about what the site is *around*, not about
-deleting what works: banner first, feed below.
+Bluesky, questions, coffee — stays where it is, as the overview.
+Chat and overview are never on screen together (Joop, 2026-12-15):
+the top bar carries the rolling line, clicking it (or 💬) opens the
+chat as its own full-screen view — on every page, filling naturally
+down to the mobile bottom tab bar, input riding above the keyboard —
+and clicking it again / ✕ / ▁ returns to the overview.
 
 ## IRC feelings, Kafumu clothes
 
@@ -134,3 +137,68 @@ don't let protocol purity veto it.
 3. Then, if it earns it: home page reordered around the banner (feed as
    backfill below), subject channels linked from views/tags, peer
    `everywhere` quality as the reason to link more nodes.
+
+## Actual IRC: the gap, and the smallest real bridge
+
+*Added 2026-12-15 after visual QA. Not built.*
+
+Honestly: the prototype has IRC *manners* in the web UI (`/join`, topic
+line, `***` system lines) but no IRC interface. Nobody can point a real
+IRC client at Kafumu, and the site gives no join-over-IRC instructions,
+because there is nothing to join yet.
+
+Smallest real bridge, in order:
+
+1. **Read-only gateway first.** A tiny separate Go daemon (App Engine
+   takes no raw TCP, so this cannot live in the web app): `NICK`/`USER`,
+   `JOIN #geo9f469g` or `#esperanto`, `PART`, `PING`. It polls the
+   existing `/api/oln/stream` per joined channel and relays new lines as
+   `PRIVMSG` with the banner's nicks (`<anon·9f46>`, `<@name>`), scope as
+   the channel `TOPIC`. No new server API, no foundation change; the
+   gateway is just another reader of a public endpoint. Caveat to state
+   in the MOTD: `NAMES`/presence would only list gateway users — OLN has
+   no presence primitive, and faking a full room would be a lie.
+2. **Posting is the hard part, because of proof of work.** IRC clients
+   don't mine Argon2id. Options: (a) the gateway mines on the poster's
+   behalf — simplest, but it turns the gateway into a spam cannon and
+   breaks OLN's "speaking costs the speaker" economics unless tightly
+   rate-limited per IP/nick; (b) posting only for identified users
+   (account-linked token via `IDENTIFY`/SASL-ish), gateway mines, cost
+   charged against that account's reputation/rate limit; (c) a client
+   plugin/bot that mines locally — purest, reaches almost nobody.
+   Recommendation: (b), with (a) never for anonymous.
+3. **Even smaller alternative:** a relay bot in one channel on an
+   existing network (e.g. Libera.Chat `#kafumu`) mirroring
+   `#everywhere`/one subject. No server to run, real IRC feelings
+   immediately; but moderation, nick collisions and that network's
+   rules become Kafumu's problem, and per-area channels don't fit.
+
+Until one of these exists, the web `/join` should not be sold as "join
+us on IRC" — it is IRC-flavoured, which is a different, smaller claim.
+
+## Chat-first rework (2026-12-15, Joop's visual QA)
+
+The banner card clashed with the info strips. Now: rolling OLN ticker
+fused into the header bar (same gradient, 💬 toggle, persisted; off +
+not home = no polling), info strips (install/intro/moved) same header
+colour seamless underneath, and home is the full-screen chat — topic,
+🎲 Meet someone (Omegle manners: shuffle rooms, meet strangers, say
+hi), log filling the viewport, input pinned — with area/feed/meetups/
+people rebuilt below it as backfill ("↓ Around you").
+
+## Sidechats = comments (2026-12-15)
+
+One thread model: a side chat is any thread you stepped into — a subject
+(`#esperanto`), a place (`geo:xxxxxx`), or a line's comments
+(`re:<reid>`, the same reid the feed uses). Clicking a chat line threads
+its comments out into the bottom bar (💬 title · count, fresh pulse) and
+opens them on the same surface; posting there carries `#geo` + `#re` +
+`#nick`, comments no longer float loose in main (the stream counts them
+as 💬n on the parent), and `GET /api/oln/stream?thread=<reid>` serves a
+comment thread in the same shape as a room. The old dock reply window
+used a wrong, orphaned id (`id[:10]` instead of `ReID("note", id)`).
+
+Theme switch recolours the whole page (`html[data-chat-theme]`), not just
+the chat card — cream→white on one card read as "doesn't trigger", and in
+dark mode the white card kept light text. Explicit theme wins over dark;
+high contrast keeps its own palette.

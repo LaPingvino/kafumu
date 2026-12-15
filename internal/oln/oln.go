@@ -321,10 +321,10 @@ func IsSource(n *Note) bool { return slices.Contains(n.Tags, "feed") }
 
 var reTag = regexp.MustCompile(`^re[0-9a-f]{10}$`)
 
-// isSubject: a tag that says what a line is about, not where, in what
+// isSubject: a tag (not #everywhere, the main chat tag) that says what a line is about, not where, in what
 // language, what it answers or how to reach its author.
 func isSubject(t string) bool {
-	return t != "ask" && !strings.HasPrefix(t, "geo") && !strings.HasPrefix(t, "lang") && !reTag.MatchString(t) &&
+	return t != "ask" && t != "everywhere" && !strings.HasPrefix(t, "geo") && !strings.HasPrefix(t, "lang") && !strings.HasPrefix(t, "nick") && !reTag.MatchString(t) &&
 		!pairTag.MatchString(t) && !strings.HasPrefix(t, "rka") && !strings.HasPrefix(t, "rkb") && !wdTag.MatchString(t)
 }
 
