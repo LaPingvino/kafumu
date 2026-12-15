@@ -374,6 +374,44 @@ const Everywhere = "000000"
 
 var pairTag = regexp.MustCompile(`^p[0-9a-f]{32}$`)
 
+// RoomWatchID is the push-watch id for a public room ("#esperanto",
+// "geo:8ccgmw", "re:<id>"): hashed, so the push store holds ids, not
+// a readable list of rooms a device follows. pair.js computes the
+// same id from the channel it joined.
+func RoomWatchID(room string) string {
+	h := sha256.Sum256([]byte("kafumu room v1|" + room))
+	return "r" + hex.EncodeToString(h[:])[:32]
+}
+
+// RoomWatches lists the room watch ids a public line wakes: every
+// subject it carries, its exact place cell, and its comment thread.
+func RoomWatches(n *Note) []string {
+	if n == nil || n.Pair != "" {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(room string) {
+		id := RoomWatchID(room)
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, t := range n.Tags {
+		if isSubject(t) {
+			add("#" + t)
+		}
+	}
+	if n.Cell != "" && n.Cell != Everywhere {
+		add("geo:" + n.Cell)
+	}
+	if n.Re != "" {
+		add("re:" + n.Re)
+	}
+	return out
+}
+
 // PairTTL: a private message waits a week for the other side, at base work
 // (a phone shouldn't mine for half a minute per chat line).
 const PairTTL = 7 * 24 * time.Hour
@@ -516,6 +554,13 @@ type Service struct {
 	// OnPair, if set, runs after a private message lands (chat line or
 	// answer), with its pair tag, to wake whoever watches it (77f).
 	OnPair func(ctx context.Context, tag string)
+	// OnRoom, if set, runs after a public chat line lands, once per
+	// room watch id it belongs to (ticket #45): subject rooms, its
+	// exact place cell, and the comment thread it answers. Devices
+	// that opted into away notifications watch those hashed ids, so
+	// a line in #esperanto wakes them while they are in another app.
+	// #everywhere is never a room watch: the firehose must not buzz.
+	OnRoom func(ctx context.Context, watch string)
 	Store  Store
 	Now    func() time.Time
 

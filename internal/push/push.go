@@ -30,8 +30,9 @@ const (
 	configKey = "vapid"
 )
 
-// boxRE: a mailbox id, or an OLN pair tag (chat lines, answers; 77f).
-var boxRE = regexp.MustCompile(`^([0-9a-f]{64}|p[0-9a-f]{32})$`)
+// boxRE: a mailbox id, an OLN pair tag (chat lines, answers; 77f),
+// or a public room watch id (ticket #45, oln.RoomWatchID).
+var boxRE = regexp.MustCompile(`^([0-9a-f]{64}|[pr][0-9a-f]{32})$`)
 
 // Sub is one browser's push subscription and the inboxes it watches.
 type Sub struct {
@@ -199,6 +200,12 @@ func (s *Service) Notify(ctx context.Context, box string) {
 		}
 		if strings.HasPrefix(box, "p") { // a chat line or an answer: Activity has it
 			url = "/activity"
+			if s.MsgText != nil {
+				text = s.MsgText(sub.Lang)
+			}
+		}
+		if strings.HasPrefix(box, "r") { // a public room line (ticket #45)
+			url = "/#chat"
 			if s.MsgText != nil {
 				text = s.MsgText(sub.Lang)
 			}

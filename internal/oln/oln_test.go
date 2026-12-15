@@ -738,3 +738,29 @@ func TestKeepSource(t *testing.T) {
 		t.Error("a message was kept like a source")
 	}
 }
+
+// Ticket #45: a public line wakes away watchers of its rooms —
+// subject, exact place, comment thread — never #everywhere itself.
+func TestOnRoom(t *testing.T) {
+	s := NewService(NewMemoryStore())
+	var woke []string
+	s.OnRoom = func(_ context.Context, watch string) { woke = append(woke, watch) }
+	raw := mine(BaseBits, time.Now().UTC(), "Saluton mondo!", "#everywhere #geo8ccgmw #esperanto")
+	w := httptest.NewRecorder()
+	s.HandlePost(w, httptest.NewRequest("POST", "/api/oln", strings.NewReader(raw)))
+	if w.Code != 200 {
+		t.Fatalf("post: %d %s", w.Code, w.Body)
+	}
+	want := map[string]bool{RoomWatchID("#esperanto"): true, RoomWatchID("geo:8ccgmw"): true}
+	if len(woke) != len(want) {
+		t.Fatalf("woke = %v", woke)
+	}
+	for _, id := range woke {
+		if !want[id] {
+			t.Fatalf("unexpected watch %q (everywhere must not buzz)", id)
+		}
+	}
+	if RoomWatchID("#esperanto") == RoomWatchID("#coffee") {
+		t.Fatal("room watch ids collide across rooms")
+	}
+}

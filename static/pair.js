@@ -827,6 +827,29 @@
           if (me) add(hmacHex(unb64(gk[g]), "swap:" + me).then(function (h) { return "p" + h.slice(0, 32); }),
             tr("push_swap", "🤝 Someone in {group} would like to swap cards", { group: gn[g] || g }), "/chat?k=b:" + encodeURIComponent(g));
         });
+        // Public rooms (ticket #45): only when away notifications are
+        // on. The joined channel + side chats, hashed the way the
+        // server hashes them (oln.RoomWatchID) — the push store sees
+        // ids, and the label (room name + where to open) stays here.
+        // #everywhere is excluded: the firehose must not buzz.
+        try {
+          if (typeof localStorage !== "undefined" && localStorage.getItem("kafumu.notifyAway") === "1") {
+            var rooms = [], seenRoom = {};
+            function addRoom(ch) {
+              if (!ch || ch === "everywhere") return;
+              if (ch === "") { var c = localStorage.getItem("kafumu.lastCell") || ""; if (/^[0-9a-z]{6}$/.test(c)) ch = "geo:" + c; else return; }
+              if (seenRoom[ch]) return; seenRoom[ch] = 1; rooms.push(ch);
+            }
+            addRoom(localStorage.getItem("kafumu.bannerChannel") || "");
+            JSON.parse(localStorage.getItem("kafumu.sideChats") || "[]").forEach(function (x) { if (x && Date.now() - x.at < 86400000) addRoom(x.ch); });
+            rooms.slice(0, 7).forEach(function (ch) {
+              var name = ch.indexOf("geo:") === 0 ? "#geo" + ch.slice(4) : ch.indexOf("re:") === 0 ? "💬" : ch;
+              var url = ch.charAt(0) === "#" ? "/room/" + ch.slice(1) : ch.indexOf("geo:") === 0 ? "/room/geo" + ch.slice(4) : "/#chat";
+              add(subtle.digest("SHA-256", enc.encode("kafumu room v1|" + ch)).then(function (h) { return "r" + hex(new Uint8Array(h)).slice(0, 32); }),
+                tr("push_room", "💬 New line in {chan}", { chan: name }), url);
+            });
+          }
+        } catch (e) {}
         return Promise.all(out).then(function (ls) { return ls.filter(Boolean).slice(0, 300); });
       });
     }

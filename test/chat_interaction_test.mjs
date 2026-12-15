@@ -27,10 +27,21 @@ try {
   check("eye hides ticker", await ev("document.querySelector('#ticker').classList.contains('off')"));
   await ev("document.querySelector('#ticker-eye').click()");
   check("eye re-shows ticker", await ev("!document.querySelector('#ticker').classList.contains('off')"));
-  // Theme switch triggers + persists.
-  await ev(`(()=>{const s=document.querySelector('.chat-theme-sel');s.value='white';
-    s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  check("theme triggers", await ev("document.documentElement.dataset.chatTheme==='white'"));
+  // Theme picker rectangle (ticket #46): 20 swatches, light/dark/system.
+  await ev("document.querySelector('#theme-pick-btn').click()");
+  await sleep(200);
+  check("theme panel 20 swatches", await ev(
+    "document.querySelectorAll('#theme-panel .theme-swatch').length===20 && !document.querySelector('#theme-panel').hidden"));
+  check("theme modes light/dark/system", await ev(
+    "document.querySelectorAll('#theme-panel .theme-modes button').length===3"));
+  await ev("document.querySelector('#theme-panel .theme-swatch[data-theme=ocean]').click()");
+  check("theme triggers", await ev("document.documentElement.dataset.chatTheme==='ocean' && localStorage.getItem('kafumu.chatTheme')==='ocean'"));
+  await ev("document.querySelector('#theme-panel .theme-modes button[data-mode=dark]').click()");
+  check("dark mode pins", await ev("document.documentElement.dataset.theme==='dark'"));
+  await ev("document.querySelector('#theme-panel .theme-modes button[data-mode=system]').click()");
+  check("system mode follows device", await ev("!document.documentElement.dataset.theme"));
+  await ev("document.querySelector('#theme-panel .theme-swatch[data-theme=white]').click()");
+  await ev("document.querySelector('#theme-pick-btn').click()");
   // Menu: everywhere, local, place, topic, nick.
   await ev("document.querySelector('#chan-menu-btn').click()");
   await sleep(300);
@@ -39,6 +50,19 @@ try {
   check("menu place+topic forms", await ev(
     "document.querySelectorAll('#chan-menu form').length>=3"));
   check("menu nick form", await ev("!!document.querySelector('#chan-menu .chan-nick-input')"));
+  check("menu away-notify toggle (ticket #45)", await ev(
+    "[...document.querySelectorAll('#chan-menu .chan-row')].some(r=>r.textContent.includes('🔕')||r.textContent.includes('🔔'))"));
+  // Ticket #44: one picker, fills the phone screen and scrolls.
+  const pm = await ev(`(()=>{const m=document.querySelector('#chan-menu');
+    const r=m.getBoundingClientRect();
+    return {n:document.querySelectorAll('#chan-menu').length,
+      copies:document.querySelectorAll('.banner-menu').length,
+      l:r.left,t:r.top,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight,
+      oy:getComputedStyle(m).overflowY, x:!!m.querySelector('.chan-x')};})()`);
+  check("phone picker one, fills screen", pm.n===1 && pm.copies===0 &&
+    pm.l===0 && pm.t===0 && Math.abs(pm.w-pm.vw)<2 && Math.abs(pm.h-pm.vh)<2 && pm.x,
+    JSON.stringify(pm));
+  check("phone picker scrolls", pm.oy==="auto", pm.oy);
   await ev(`(()=>{const i=document.querySelector('#chan-menu .chan-nick-input');
     i.value='testnick'; i.form.requestSubmit();})()`);
   await sleep(300);
@@ -103,6 +127,35 @@ try {
     `bubbles=${m.bubbles} log h=${Math.round(m.log.h)}`);
   check("desktop no h-overflow", m.docW <= m.vw + 1, `docW=${m.docW}`);
   check("theme persisted", m.theme === "white", m.theme);
+  // Ticket #44: same picker floats under the header on desktop,
+  // whichever trigger opened it — not full-width, not in the dock.
+  const pickerRect = `(()=>{const m=document.querySelector('#chan-menu');
+    const r=m.getBoundingClientRect();
+    const head=document.querySelector('.headerbar').getBoundingClientRect();
+    return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height,
+      headB:head.bottom,vw:innerWidth,vh:innerHeight,hidden:m.hidden,
+      oy:getComputedStyle(m).overflowY,
+      inChat:!!document.querySelector('.chat-main #chan-menu'),
+      inHead:!!document.querySelector('.headerbar #chan-menu')};})()`;
+  await ev("document.querySelector('.banner-chan').click()");
+  await sleep(300);
+  const dp1 = await ev(pickerRect);
+  check("desktop picker floats under header", !dp1.hidden && !dp1.inChat && !dp1.inHead &&
+    dp1.w>=410 && dp1.w<=430 && dp1.l===12 && dp1.t>=dp1.headB && dp1.b<=dp1.vh-8,
+    JSON.stringify(dp1));
+  check("desktop picker scrolls inside", dp1.oy==="auto", dp1.oy);
+  await ev("document.querySelector('#chan-menu .chan-x').click()");
+  await sleep(200);
+  check("picker close button", await ev("document.querySelector('#chan-menu').hidden"));
+  await ev("document.querySelector('#chan-menu-btn').click()");
+  await sleep(300);
+  const dp2 = await ev(pickerRect);
+  check("same picker from top bar", Math.abs(dp2.l-dp1.l)<2 && Math.abs(dp2.t-dp1.t)<2 &&
+    Math.abs(dp2.w-dp1.w)<2, JSON.stringify(dp2));
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await sleep(200);
+  check("picker Escape closes, chat stays", await ev(
+    "document.querySelector('#chan-menu').hidden && document.body.classList.contains('chat-open')"));
   // A personal-style window joins the same row, left of main, no overlap,
   // and opening it does not minimise main (nor the other way round).
   await ev("window.kafumuChat.open('r:0123456789')");

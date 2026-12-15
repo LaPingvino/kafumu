@@ -50,6 +50,11 @@ func (s *Service) HandlePost(w http.ResponseWriter, r *http.Request) {
 		if n.Pair != "" && s.OnPair != nil {
 			s.OnPair(r.Context(), n.Pair)
 		}
+		if s.OnRoom != nil {
+			for _, watch := range RoomWatches(n) {
+				s.OnRoom(r.Context(), watch)
+			}
+		}
 		json.NewEncoder(w).Encode(n)
 	}
 }

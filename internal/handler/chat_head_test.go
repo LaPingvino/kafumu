@@ -282,3 +282,103 @@ func TestChatReadableTicket43(t *testing.T) {
 		}
 	}
 }
+
+// Ticket #44: picker too big for the top bar, too cramped in the
+// chat window. One picker for every trigger, outside header/chat:
+// floats under the header on desktop, fills the screen (scrolling)
+// on mobile. Real geometry: test/chat_interaction_test.mjs.
+func TestChatPickerTicket44(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	base := read("../../templates/base.html")
+	if n := strings.Count(base, `id="chan-menu"`); n != 1 {
+		t.Errorf("base.html has %d chan-menu pickers, want exactly 1", n)
+	}
+	if strings.Contains(base, "banner-menu") {
+		t.Error("base.html still has the cramped in-chat picker copy")
+	}
+	css := read("../../static/kafumu.css")
+	i := strings.LastIndex(css, "Ticket #44")
+	if i < 0 {
+		t.Fatal("kafumu.css missing ticket #44 block")
+	}
+	for _, want := range []string{
+		"#chan-menu {",
+		"position: fixed; left: 12px;",
+		"width: min(420px, calc(100vw - 24px));",
+		"overflow-y: auto;",
+		"z-index: 95;",
+		"@media (max-width: 799px)",
+		"#chan-menu { inset: 0;",
+	} {
+		if !strings.Contains(css[i:], want) {
+			t.Errorf("ticket #44 CSS missing %q", want)
+		}
+	}
+	js := read("../../static/banner.js")
+	for _, want := range []string{"positionMenu", "chan-x", "menuOpen"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("banner.js missing %q", want)
+		}
+	}
+	if strings.Contains(js, "chatMenu") || strings.Contains(js, "openMenuEl") {
+		t.Error("banner.js still has the two-picker model")
+	}
+}
+
+// Tickets #45/#46: away notifications (picker 🔔 toggle, hidden-tab
+// polling, title count, room push labels) and the theme picker
+// rectangle (20 swatches, light/dark/system). Real geometry and
+// clicks: chat_interaction_test.mjs / chat_visual_test.mjs.
+func TestAwayNotifyAndThemePickerTicket45_46(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	banner := read("../../static/banner.js")
+	for _, want := range []string{
+		"banner_notify", "kafumu.notifyAway", "awayCheck", "seenLineIds",
+		"document.title = \"(\" + awayUnread", "showNotification",
+		"theme-panel", "theme-swatch", "banner_mode_", "applyMode",
+	} {
+		if !strings.Contains(banner, want) {
+			t.Errorf("banner.js missing %q", want)
+		}
+	}
+	if n := strings.Count(banner, `, emoji: "`); n != 20 {
+		t.Errorf("theme options = %d, want 20", n)
+	}
+	pair := read("../../static/pair.js")
+	for _, want := range []string{"kafumu.notifyAway", "kafumu room v1|", "push_room"} {
+		if !strings.Contains(pair, want) {
+			t.Errorf("pair.js missing %q", want)
+		}
+	}
+	base := read("../../templates/base.html")
+	for _, want := range []string{`id="theme-pick-btn"`, `id="theme-panel"`} {
+		if !strings.Contains(base, want) {
+			t.Errorf("base.html missing %q", want)
+		}
+	}
+	if strings.Contains(base, "chat-theme-sel") {
+		t.Error("base.html still has the cramped theme select")
+	}
+	css := read("../../static/kafumu.css")
+	for _, want := range []string{
+		"#theme-panel", ".theme-grid", "grid-template-columns: repeat(4, 1fr)",
+		`[data-chat-theme="ocean"]`, `[data-chat-theme="mono"]`,
+		".chat-main.chat-fullscreen .banner-head .banner-chan",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("kafumu.css missing %q", want)
+		}
+	}
+}

@@ -129,6 +129,7 @@ func buildApp() *app {
 	mailbox.OnAppend = pusher.Notify
 	pusher.MsgText = func(l string) string { return locale.T(l, "push.message") }
 	notes.OnPair = pusher.Notify // chat lines and answers wake their reader too (77f)
+	notes.OnRoom = pusher.Notify // public room lines wake away watchers (ticket #45)
 	prices := box.NewPrices(db)
 	mailbox.Price = prices.Price
 	accounts.Prices = prices

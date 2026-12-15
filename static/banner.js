@@ -44,7 +44,7 @@
     if (toggle) toggle.setAttribute("aria-expanded", "true");
     document.querySelectorAll("[data-open-chat]").forEach(function(b){ b.setAttribute("aria-expanded","true"); });
     try { history.replaceState(null, "", "#chat"); } catch (e) {}
-    fitChat(); drawSides(); poll();
+    clearAway(); fitChat(); drawSides(); poll();
     // Personal / CoffeeBucks windows share the dock row with this
     // window on desktop; on a phone they minimise into the bar.
     window.dispatchEvent(new CustomEvent("kafumu:main-open"));
@@ -84,21 +84,110 @@
   if (toggle) toggle.onclick = function () { chatOpen ? closeChat() : openChat(); };
   // Theme picker lives in the top bar only (always visible, every
   // page); the chat head itself stays clean.
-  var themeSels = document.querySelectorAll(".chat-theme-sel");
-  function applyTheme(v) {
-    if (["sunny", "white", "cheery"].indexOf(v) < 0) v = "sunny";
-    if (root) root.dataset.chatTheme = v;
-    // Page-wide, not just the chat card: a theme that only tints one
-    // card (cream -> white) looks like it didn't trigger at all.
-    document.documentElement.dataset.chatTheme = v;
-    themeSels.forEach(function (sel) { if (sel.value !== v) sel.value = v; });
-    store("kafumu.chatTheme", v);
+  // Theme picker rectangle (ticket #46): 20 themes in a 4x5 grid
+  // panel under the header, light/dark/system on top. Mode rides
+  // the existing html[data-theme] (system = attribute removed, the
+  // device decides; contrast pinned in Me -> Look stays untouched
+  // until a mode is picked here).
+  var THEMES = [
+    { id: "sunny", emoji: "☀️", dot: "linear-gradient(135deg,#f2a81d 50%,#0f766e 50%)" },
+    { id: "white", emoji: "🤍", dot: "linear-gradient(135deg,#ffffff 50%,#0f766e 50%)" },
+    { id: "cheery", emoji: "⚡", dot: "linear-gradient(135deg,#ffcb05 50%,#2a75bb 50%)" },
+    { id: "ocean", emoji: "🌊", dot: "linear-gradient(135deg,#38bdf8 50%,#0369a1 50%)" },
+    { id: "forest", emoji: "🌲", dot: "linear-gradient(135deg,#84cc16 50%,#166534 50%)" },
+    { id: "sunset", emoji: "🌇", dot: "linear-gradient(135deg,#f59e0b 50%,#be123c 50%)" },
+    { id: "lavender", emoji: "🪻", dot: "linear-gradient(135deg,#a78bfa 50%,#6d28d9 50%)" },
+    { id: "rose", emoji: "🌹", dot: "linear-gradient(135deg,#fda4af 50%,#be123c 50%)" },
+    { id: "mint", emoji: "🌿", dot: "linear-gradient(135deg,#34d399 50%,#047857 50%)" },
+    { id: "sand", emoji: "🏖️", dot: "linear-gradient(135deg,#d97706 50%,#0e7490 50%)" },
+    { id: "sky", emoji: "☁️", dot: "linear-gradient(135deg,#7dd3fc 50%,#2563eb 50%)" },
+    { id: "berry", emoji: "🫐", dot: "linear-gradient(135deg,#818cf8 50%,#7e22ce 50%)" },
+    { id: "citrus", emoji: "🍋", dot: "linear-gradient(135deg,#facc15 50%,#65a30d 50%)" },
+    { id: "cocoa", emoji: "🍫", dot: "linear-gradient(135deg,#d6a05a 50%,#7c4a2d 50%)" },
+    { id: "slate", emoji: "🪨", dot: "linear-gradient(135deg,#94a3b8 50%,#334155 50%)" },
+    { id: "peach", emoji: "🍑", dot: "linear-gradient(135deg,#fdba74 50%,#e11d48 50%)" },
+    { id: "lilac", emoji: "💜", dot: "linear-gradient(135deg,#c4b5fd 50%,#8b5cf6 50%)" },
+    { id: "moss", emoji: "🍃", dot: "linear-gradient(135deg,#a3e635 50%,#4d7c0f 50%)" },
+    { id: "reef", emoji: "🪸", dot: "linear-gradient(135deg,#2dd4bf 50%,#fb7185 50%)" },
+    { id: "mono", emoji: "⚫", dot: "linear-gradient(135deg,#a1a1aa 50%,#18181b 50%)" }
+  ];
+  var themeBtn = document.getElementById("theme-pick-btn"),
+      themePanel = document.getElementById("theme-panel");
+  function themeName(id) { return tr("banner_theme_" + id, id); }
+  function curTheme() {
+    var v = store("kafumu.chatTheme") || "sunny";
+    return THEMES.some(function (t) { return t.id === v; }) ? v : "sunny";
   }
-  applyTheme(store("kafumu.chatTheme") || "sunny");
-  themeSels.forEach(function (sel) {
-    sel.addEventListener("change", function () { applyTheme(sel.value); });
-    sel.addEventListener("input", function () { applyTheme(sel.value); });
-  });
+  function curMode() {
+    var d = document.documentElement.dataset.theme;
+    return d === "light" || d === "dark" ? d : "system";
+  }
+  function applyTheme(v) {
+    if (!THEMES.some(function (t) { return t.id === v; })) v = "sunny";
+    if (root) root.dataset.chatTheme = v;
+    document.documentElement.dataset.chatTheme = v;
+    store("kafumu.chatTheme", v);
+    var name = themeBtn && themeBtn.querySelector(".theme-pick-name");
+    if (name) name.textContent = themeName(v);
+    if (themePanel) themePanel.querySelectorAll(".theme-swatch").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.theme === v);
+      b.setAttribute("aria-pressed", b.dataset.theme === v ? "true" : "false");
+    });
+  }
+  function applyMode(m) {
+    if (m === "light" || m === "dark") {
+      document.documentElement.dataset.theme = m;
+      store("kafumu.theme", m);
+    } else {
+      delete document.documentElement.dataset.theme;
+      try { localStorage.removeItem("kafumu.theme"); } catch (e) {}
+    }
+    if (themePanel) themePanel.querySelectorAll(".theme-modes button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.mode === m);
+      b.setAttribute("aria-pressed", b.dataset.mode === m ? "true" : "false");
+    });
+  }
+  function drawThemePanel() {
+    if (!themePanel) return;
+    themePanel.textContent = "";
+    var modes = el("div", "theme-modes");
+    [["light", "☀️ "], ["dark", "🌙 "], ["system", "🖥️ "]].forEach(function (m) {
+      var b = el("button", curMode() === m[0] ? "on" : "", m[1] + tr("banner_mode_" + m[0], m[0]));
+      b.type = "button"; b.dataset.mode = m[0];
+      b.setAttribute("aria-pressed", curMode() === m[0] ? "true" : "false");
+      b.onclick = function () { applyMode(m[0]); };
+      modes.appendChild(b);
+    });
+    themePanel.appendChild(modes);
+    var grid = el("div", "theme-grid");
+    THEMES.forEach(function (t) {
+      var b = el("button", "theme-swatch" + (curTheme() === t.id ? " on" : ""));
+      b.type = "button"; b.dataset.theme = t.id;
+      b.setAttribute("aria-pressed", curTheme() === t.id ? "true" : "false");
+      var dot = el("span", "theme-dot"); dot.style.background = t.dot;
+      b.appendChild(dot);
+      b.appendChild(el("span", "", t.emoji + " " + themeName(t.id)));
+      b.onclick = function () { applyTheme(t.id); };
+      grid.appendChild(b);
+    });
+    themePanel.appendChild(grid);
+  }
+  function closeThemePanel() {
+    if (themePanel) themePanel.hidden = true;
+    if (themeBtn) themeBtn.setAttribute("aria-expanded", "false");
+  }
+  if (themeBtn && themePanel) {
+    themeBtn.onclick = function (e) {
+      e.stopPropagation();
+      if (themePanel.hidden) { drawThemePanel(); themePanel.hidden = false; themeBtn.setAttribute("aria-expanded", "true"); }
+      else closeThemePanel();
+    };
+    document.addEventListener("click", function (e) {
+      if (!themePanel.hidden && !themePanel.contains(e.target)) closeThemePanel();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeThemePanel(); });
+  }
+  applyTheme(curTheme());
 
   // Channel state, kept on this device: "" = wherever you are,
   // "#tag" = a subject, "geo:xxxxxx" = a joined place,
@@ -135,6 +224,94 @@
     var label = "📍 " + chanName() + " ▾";
     var cc = root && root.querySelector(".banner-chan"); if (cc) cc.textContent = label;
     if (tickerChan) tickerChan.textContent = label;
+  }
+
+  // Away notifications (ticket #45): a line in a joined/side room
+  // while you are in another app must announce itself. Three layers:
+  // the tab title counts unread, a browser notification shows when
+  // permission is granted, and (pair.js labelled rooms + server room
+  // watches) a push wakes the phone when Kafumu is closed. Opt-in
+  // via the 🔔 row in the picker; #everywhere never buzzes.
+  var seenLineIds = null, awayUnread = 0, baseTitle = document.title;
+  function notifyAwayOn() { return store("kafumu.notifyAway") === "1"; }
+  function clearAway() {
+    awayUnread = 0;
+    if (document.title !== baseTitle) document.title = baseTitle;
+  }
+  window.addEventListener("focus", clearAway);
+  function ownLine(l) {
+    return (l.author && document.body.dataset.me && l.author === document.body.dataset.me) ||
+      (l.nick && myNick() && l.nick === myNick());
+  }
+  function awayCheck(lines) {
+    var ids = (lines || []).map(function (l) { return l.id; });
+    if (seenLineIds === null) { seenLineIds = ids; return; } // baseline: history is not news
+    var fresh = (lines || []).filter(function (l) { return seenLineIds.indexOf(l.id) < 0 && !ownLine(l); });
+    seenLineIds = ids;
+    if (!fresh.length || channel === "everywhere") return;
+    if (!document.hidden && document.hasFocus()) return; // you are looking at it
+    awayUnread += fresh.length;
+    document.title = "(" + awayUnread + ") " + baseTitle;
+    if (!notifyAwayOn() || !("Notification" in window) || Notification.permission !== "granted") return;
+    var l = fresh[fresh.length - 1];
+    var body = "<" + nick(l) + "> " + String(l.text || "").split("\n")[0];
+    var url = subject() ? "/room/" + subject() : channel.indexOf("geo:") === 0 ? "/room/geo" + channel.slice(4) : "/#chat";
+    var opts = { body: body, tag: "kafumu-room-" + channel, renotify: true, icon: "/static/icon.svg", data: { url: url } };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready)
+      navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Kafumu " + chanName(), opts); }).catch(function () {});
+    else try { new Notification("Kafumu " + chanName(), opts); } catch (e) {}
+  }
+  // (Re)register push watches: rooms joined/side, or none when off.
+  var notifyTimer = null;
+  function refreshNotify(ask) {
+    clearTimeout(notifyTimer);
+    notifyTimer = setTimeout(function () {
+      var load = function (f, ok) { var sc = document.createElement("script");
+        sc.src = "/static/" + f + "?v=" + encodeURIComponent(window.KAFUMU_V || ""); sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); };
+      var go = function () {
+        if (!window.kafumuDevice || !window.kafumuPair) return;
+        var pair = window.kafumuPair.create({ fetch: window.fetch.bind(window), store: window.kafumuDevice.store, origin: location.origin });
+        pair.pushSubscribe(!!ask).catch(function () {});
+      };
+      if (window.kafumuDevice && window.kafumuPair) go();
+      else load("device.js", function () { load("pair.js", go); });
+    }, ask ? 0 : 800);
+  }
+  function toggleNotify() {
+    if (notifyAwayOn()) {
+      store("kafumu.notifyAway", "0"); refreshNotify(false);
+      sys(tr("banner_notify_off", "away notifications off"));
+      return;
+    }
+    if (!("Notification" in window)) { sys(tr("banner_notify_denied", "notifications are blocked in your browser settings")); return; }
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") { sys(tr("banner_notify_denied", "notifications are blocked in your browser settings")); return; }
+      store("kafumu.notifyAway", "1"); refreshNotify(true);
+      sys(tr("banner_notify_on", "🔔 away notifications on for your rooms"));
+    }).catch(function () {});
+  }
+  // Mark our own room lines just-posted, so the push they trigger
+  // comes back silent (sw.js labelFor), like group boards.
+  function markJustPosted() {
+    if (!window.crypto || !crypto.subtle || typeof indexedDB === "undefined") return;
+    var rooms = [];
+    if (subject()) rooms.push("#" + subject());
+    var c = myCell() || homeCell(); if (c) rooms.push("geo:" + c);
+    if (thread()) rooms.push("re:" + thread());
+    rooms.forEach(function (ch) {
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode("kafumu room v1|" + ch)).then(function (h) {
+        var id = "r" + Array.from(new Uint8Array(h)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("").slice(0, 32);
+        var req = indexedDB.open("kafumu");
+        req.onupgradeneeded = function () { req.transaction.abort(); };
+        req.onsuccess = function () {
+          var d = req.result;
+          if (!d.objectStoreNames.contains("kv")) { d.close(); return; }
+          var kv = d.transaction("kv", "readwrite").objectStore("kv"), get = kv.get("justPosted");
+          get.onsuccess = function () { var m = get.result || {}; m[id] = Date.now(); kv.put(m, "justPosted"); };
+          get.onerror = function () { d.close(); };
+        };
+      }).catch(function () {});
+    });
   }
 
   var lastLines = [], pending = []; // own lines, shown instantly until the stream confirms them
@@ -248,7 +425,8 @@
   function poll(fresh) {
     clearTimeout(timer);
     timer = setTimeout(poll, 45000 + Math.random() * 15000);
-    if (document.hidden || (!tickerOn && !chatOpen && !chatDocked)) return;
+    if (!tickerOn && !chatOpen && !chatDocked) return;
+    if (document.hidden && !chatOpen && !chatDocked) return; // ticker-only: sleep; open/docked chat: stay live for away notifications (#45)
     var q = [];
     if (thread()) q.push("thread=" + encodeURIComponent(thread()));
     else {
@@ -277,11 +455,12 @@
         pending = pending.filter(function (p) {
           return !lines.some(function (l) { return l.cell === p.cell && String(l.text || "").split("\n")[0] === p.text; });
         });
+        awayCheck(lines);
         var key = lines.map(function (l) { return l.id; }).join(",");
         if (key !== lastKey || pending.length !== hadPending) { lastKey = key; render(lines); }
       }).catch(function () {});
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { clearAway(); poll(); } });
   // Placeholder length depends on width; rotation/resize redraws it.
   var rz; window.addEventListener("resize", function () {
     clearTimeout(rz); rz = setTimeout(function () { if (lastSt) drawTopic(lastSt); }, 200);
@@ -299,7 +478,8 @@
     });
     return loading;
   }
-  function setChannel(ch) { channel = ch; store("kafumu.bannerChannel", channel); scope = ""; gen++; lastKey = null;
+  function setChannel(ch) { channel = ch; store("kafumu.bannerChannel", channel); scope = ""; gen++; lastKey = null; seenLineIds = null;
+    if (notifyAwayOn()) refreshNotify(false);
     lastLines = []; pending = []; drawChanLabels(); render([]);
     if (topic) { topic.textContent = ""; topic.appendChild(el("strong", "", chanName())); }
     sys(tr("banner_joined", "you joined {chan}").replace("{chan}", chanName()));
@@ -354,7 +534,7 @@
     pending.push(echo); render(lastLines);
     needOLN().then(function () {
       return window.kafumuOLN.post(echo.text, kw, 4, function () {}, 0, asMe);
-    }).then(function () { lastKey = null; poll(true); },
+    }).then(function () { markJustPosted(); lastKey = null; poll(true); },
       function () {
         pending = pending.filter(function (p) { return p !== echo; });
         render(lastLines);
@@ -407,11 +587,14 @@
   // always offers everywhere, your local place, your interests, a place
   // picker (code / plus code / lat,lon / GPS / recent places) and a
   // topic field — the /join commands, discoverable.
+  // Ticket #44: ONE picker for every trigger. It floats under the
+  // header on desktop and fills the screen on mobile (CSS), instead
+  // of a full-width copy under the top bar plus a cramped copy
+  // inside the chat window.
   var menuBtn = document.getElementById("chan-menu-btn"), menu = document.getElementById("chan-menu");
   var chatChanBtn = root && root.querySelector(".banner-chan"),
-      chatNickBtn = root && root.querySelector(".banner-nickbtn"),
-      chatMenu = root && root.querySelector(".banner-menu");
-  var openMenuEl = null;
+      chatNickBtn = root && root.querySelector(".banner-nickbtn");
+  var menuOpen = false;
   function menuRow(label, sub, on, fn) {
     var b = el("button", "chan-row" + (on ? " on" : "")); b.type = "button";
     b.appendChild(el("span", "chan-row-label", (on ? "✓ " : "") + label));
@@ -419,11 +602,17 @@
     b.onclick = function () { closeMenu(); fn(); openChat(); };
     return b;
   }
-  function closeMenu() { [menu, chatMenu].forEach(function(m){ if (m) m.hidden = true; });
-    [menuBtn, chatChanBtn].forEach(function(b){ if (b) b.setAttribute("aria-expanded", "false"); }); openMenuEl = null; }
+  function closeMenu() { if (menu) menu.hidden = true; menuOpen = false;
+    [menuBtn, chatChanBtn].forEach(function(b){ if (b) b.setAttribute("aria-expanded", "false"); }); }
   function drawMenu(menu) {
     if (!menu) return;
     menu.textContent = "";
+    var bar = el("div", "chan-bar");
+    bar.appendChild(el("span", "chan-bar-title", tr("banner_pick", "Pick a place or topic")));
+    var x = el("button", "chan-x", "✕"); x.type = "button";
+    x.title = tr("close", "Close"); x.setAttribute("aria-label", x.title);
+    x.onclick = closeMenu;
+    bar.appendChild(x); menu.appendChild(bar);
     // Who you are here: nick, changeable in place (no /nick needed).
     menu.appendChild(el("div", "chan-head", tr("banner_menu_you", "You are")));
     if (document.body.dataset.named === "1") {
@@ -513,26 +702,44 @@
     trow.appendChild(el("span", "chan-row-label", tickerOn ? "💬 " + tr("banner_ticker_off", "hide the rolling line") : "💬 " + tr("banner_ticker_on", "show the rolling line")));
     trow.onclick = function () { closeMenu(); setTicker(!tickerOn); };
     menu.appendChild(trow);
+    var nrow = el("button", "chan-row" + (notifyAwayOn() ? " on" : "")); nrow.type = "button";
+    nrow.appendChild(el("span", "chan-row-label", (notifyAwayOn() ? "🔔 " : "🔕 ") + tr("banner_notify", "notify me while away")));
+    nrow.appendChild(el("span", "chan-row-sub", tr("banner_notify_sub", "your joined and side rooms, not #everywhere")));
+    nrow.onclick = function () { closeMenu(); toggleNotify(); openChat(); };
+    menu.appendChild(nrow);
   }
-  function toggleMenu(container, btn, focusNick) {
-    var wasOpen = openMenuEl === container;
+  function toggleMenu(btn, focusNick) {
+    var wasOpen = menuOpen;
     closeMenu();
-    if (wasOpen || !container) return;
-    drawMenu(container); container.hidden = false; openMenuEl = container;
-    if (btn) btn.setAttribute("aria-expanded", "true");
-    if (focusNick) { var ni = container.querySelector(".chan-nick-input"); if (ni) { ni.focus(); ni.select(); } }
+    if (wasOpen || !menu) return;
+    drawMenu(menu); menu.hidden = false; menuOpen = true; menu.scrollTop = 0;
+    positionMenu();
+    [menuBtn, chatChanBtn].forEach(function(b){ if (b) b.setAttribute("aria-expanded", "true"); });
+    if (focusNick) { var ni = menu.querySelector(".chan-nick-input"); if (ni) { ni.focus(); ni.select(); } }
   }
+  // Desktop: float just under the header, aligned with the ticker
+  // pill that opens it — same logical spot from every trigger.
+  // Mobile CSS fills the screen instead; inline geometry cleared.
+  function positionMenu() {
+    if (!menu) return;
+    if (window.innerWidth < 800) { menu.style.top = ""; menu.style.maxHeight = ""; return; }
+    var head = document.querySelector(".headerbar");
+    var top = (head ? head.getBoundingClientRect().bottom : 96) + 8;
+    menu.style.top = top + "px";
+    menu.style.maxHeight = Math.max(240, window.innerHeight - top - 16) + "px";
+  }
+  window.addEventListener("resize", function () { if (menuOpen) positionMenu(); });
   function drawNickBtn() {
     if (chatNickBtn) chatNickBtn.textContent = "👤 " + (document.body.dataset.named === "1"
       ? "@" + (document.body.dataset.me || "") : (myNick() || tr("banner_anon", "anon"))) + " ✎";
     drawChanLabels();
   }
-  if (menuBtn) menuBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(menu, menuBtn); };
-  if (chatChanBtn) chatChanBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(chatMenu, chatChanBtn); };
-  if (chatNickBtn) chatNickBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(chatMenu, chatChanBtn, true); };
+  if (menuBtn) menuBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(menuBtn); };
+  if (chatChanBtn) chatChanBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(chatChanBtn); };
+  if (chatNickBtn) chatNickBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(chatNickBtn, true); };
   document.addEventListener("click", function (e) {
-    if (openMenuEl && !openMenuEl.contains(e.target)) closeMenu(); });
-  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (openMenuEl) closeMenu(); else if (root && root.classList.contains("chat-fullscreen")) setFull(false); else if (chatOpen) closeChat(); });
+    if (menuOpen && menu && !menu.contains(e.target)) closeMenu(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (menuOpen) closeMenu(); else if (root && root.classList.contains("chat-fullscreen")) setFull(false); else if (chatOpen) closeChat(); });
   drawNickBtn();
 
   var tickerOn = store("kafumu.ticker") !== "0";
@@ -563,10 +770,8 @@
     if (!root) return;
     var head = document.querySelector(".headerbar");
     var top = head ? head.offsetHeight : 96;
-    // An open channel menu is part of the header; don't let it push
-    // the chat down — it overlays the chat instead.
-    var cm = document.getElementById("chan-menu");
-    if (cm && !cm.hidden) top -= cm.offsetHeight;
+    // The picker floats over everything (ticket #44); it is not
+    // part of the header and never pushes the chat down.
     top = Math.max(48, top);
     // Fill naturally to the mobile bottom tab bar; with the keyboard
     // up (visualViewport shrinks) the bar steps aside and the chat
@@ -679,7 +884,7 @@
     });
     var add = el("button", "side-chip add", tr("banner_add_side", "＋ side")); add.type = "button";
     add.title = tr("banner_add_side_title", "Thread out a subject or place side chat");
-    add.onclick = function (e) { e.stopPropagation(); openChat(); toggleMenu(chatMenu, chatChanBtn); };
+    add.onclick = function (e) { e.stopPropagation(); openChat(); toggleMenu(chatChanBtn); };
     sideBar.appendChild(add);
   }
   function pollSides() {
@@ -744,7 +949,7 @@
   window.addEventListener("kafumu:personal-open", function () {
     if (chatOpen && !matchMedia("(min-width: 800px)").matches) dockChat();
   });
-  drawSides(); pollSides(); setInterval(function () { if (!document.hidden) pollSides(); }, 60000);
+  drawSides(); pollSides(); setInterval(function () { if (!document.hidden || notifyAwayOn()) pollSides(); }, 60000);
 
   // Main-page (and any page) elements toggle into chat: any
   // [data-open-chat] element opens it, optionally to a room

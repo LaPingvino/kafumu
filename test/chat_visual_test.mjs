@@ -50,7 +50,7 @@ try {
           wrapW:rects.length>1?Math.max(...rects.slice(1).map(r=>r.width)):0,
           logW:log.getBoundingClientRect().width};})(),
       bubbles:document.querySelectorAll('.banner-log .bubble').length,
-      theme:r('.chat-theme-sel'), lang:r('#lang'),
+      theme:r('#theme-pick-btn'), lang:r('#lang'),
       form:r('.banner-form'), tabs:r('.switcher.bottom'), headTops:head };
   })()`);
   check("log stretches", m.log.h > 300, `log h=${Math.round(m.log.h)}`);
