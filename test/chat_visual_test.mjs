@@ -40,6 +40,15 @@ try {
       nick:r('.banner-nickbtn'),
       topicText:(q('.banner-topic')||{}).textContent||'',
       logFont:getComputedStyle(q('.banner-log')).fontFamily,
+      line:(()=>{const log=q('.banner-log');
+        log.innerHTML='<div class="banner-line"><span class="banner-time">16:22</span><span class="banner-nick">&lt;averylongusernameindeed&gt;</span><span class="banner-text">Todo mundo está bem? This message is long enough to wrap onto a second line inside the chat box.</span></div>';
+        const row=q('.banner-line'), nick=q('.banner-nick'), txt=q('.banner-text');
+        const range=document.createRange(); range.selectNodeContents(txt);
+        const rects=[...range.getClientRects()];
+        return {display:getComputedStyle(row).display, nickW:nick.getBoundingClientRect().width,
+          nickFont:getComputedStyle(nick).fontFamily,
+          wrapW:rects.length>1?Math.max(...rects.slice(1).map(r=>r.width)):0,
+          logW:log.getBoundingClientRect().width};})(),
       bubbles:document.querySelectorAll('.banner-log .bubble').length,
       theme:r('.chat-theme-sel'), lang:r('#lang'),
       form:r('.banner-form'), tabs:r('.switcher.bottom'), headTops:head };
@@ -51,8 +60,13 @@ try {
   check("head one row", Math.max(...m.headTops) - Math.min(...m.headTops) < 12,
     `tops=${m.headTops.join(",")}`);
   check("topic names the room", m.topicText.includes("#"), m.topicText.slice(0, 60));
-  check("IRC log, no bubbles", m.bubbles === 0 && /monospace/.test(m.logFont),
+  check("IRC log, no bubbles", m.bubbles === 0 && !/monospace/.test(m.logFont),
     `bubbles=${m.bubbles} font=${m.logFont}`);
+  check("username prefix compact (ticket #43)",
+    m.line.display === "block" && m.line.nickW <= 130 && /monospace/.test(m.line.nickFont),
+    `display=${m.line.display} nickW=${Math.round(m.line.nickW)}`);
+  check("wrapped text full width (ticket #43)", m.line.wrapW > m.line.logW * 0.55,
+    `wrapW=${Math.round(m.line.wrapW)} logW=${Math.round(m.line.logW)}`);
   check("nick unclipped", m.nick.sw <= m.nick.cw + 1,
     `nick sw=${m.nick.sw} cw=${m.nick.cw}`);
   check("theme icon-only", m.theme.w <= 40, `theme w=${Math.round(m.theme.w)}`);

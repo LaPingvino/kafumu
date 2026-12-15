@@ -246,3 +246,39 @@ func TestShareRoomTicket42(t *testing.T) {
 		}
 	}
 }
+
+// Ticket #43: usernames covered a lot of space, text hard to read —
+// flex line made time+<nick> a permanent column and the message
+// wrapped in the narrow remainder, monospace. Pins flowing text:
+// block line, small mono prefix, truncated nick, same-sender
+// de-emphasis. Real geometry: test/chat_visual_test.mjs.
+func TestChatReadableTicket43(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	css := read("../../static/kafumu.css")
+	i := strings.LastIndex(css, "Ticket #43")
+	if i < 0 {
+		t.Fatal("kafumu.css missing ticket #43 block")
+	}
+	for _, want := range []string{
+		".banner-log { font-family: inherit;",
+		".banner-line { display: block;",
+		"max-width: 15ch;",
+		".banner-same .banner-time, .banner-same .banner-nick { opacity: .38; }",
+	} {
+		if !strings.Contains(css[i:], want) {
+			t.Errorf("ticket #43 CSS missing %q", want)
+		}
+	}
+	js := read("../../static/banner.js")
+	for _, want := range []string{"banner-same", "prevNick", "nickEl.title = name", "name.length > 14"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("banner.js missing %q", want)
+		}
+	}
+}

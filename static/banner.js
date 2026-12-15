@@ -166,10 +166,21 @@
     }
     // IRC lines, the main chat's own style (ticket #40 reverted the
     // personal-chat bubbles): time <nick> text, click threads out.
+    // Ticket #43: the prefix is meta, not the message — long nicks
+    // truncate (full name in title), consecutive lines from the same
+    // sender de-emphasise their prefix, and CSS lets the text flow
+    // full-width instead of in a column beside the username.
+    var prevNick = "";
     lastLines.concat(pending).slice(-30).forEach(function (l) {
-      var row = el("div", "banner-line" + (l.pending ? " banner-pending" : ""));
+      var name = nick(l);
+      var row = el("div", "banner-line" + (l.pending ? " banner-pending" : "") +
+        (name === prevNick ? " banner-same" : ""));
+      prevNick = name;
       row.appendChild(el("span", "banner-time", when(l)));
-      row.appendChild(el("span", "banner-nick", "<" + nick(l) + ">"));
+      var shown = name.length > 14 ? name.slice(0, 13) + "…" : name;
+      var nickEl = el("span", "banner-nick", "<" + shown + ">");
+      nickEl.title = name;
+      row.appendChild(nickEl);
       var body = el("span", "banner-text", String(l.text || "").split("\n")[0]);
       if (dist(l)) body.appendChild(el("span", "banner-dist", dist(l)));
       if (l.replies) body.appendChild(el("span", "banner-replies", " 💬" + l.replies));

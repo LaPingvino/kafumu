@@ -983,3 +983,27 @@ body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the foo
 .chat-main.chat-fullscreen { background: var(--window-bg); }
 .banner-head .banner-full { flex: none; width: 40px; min-width: 40px; padding: 0; }
 @media (max-width: 799px) { .banner-head .banner-full { display: none; } }
+
+/* Ticket #43: usernames covered a lot of space and left the text
+   hard to read (Joop, with screenshot of the narrow text column).
+   Cause: .banner-line was flex — time + <nick> formed a permanent
+   left column and the message wrapped inside whatever width was
+   left, in monospace. Now the line is flowing text: a small muted
+   mono prefix (time + truncated nick, de-emphasised when the same
+   sender continues) and the message in the normal font, wrapping
+   at the full width of the chat box. */
+.banner-log { font-family: inherit; font-size: .98rem; line-height: 1.45; }
+.banner-line { display: block; padding: 3px 6px; }
+.banner-time {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: .72rem; margin-right: .45em; vertical-align: .08em;
+}
+.banner-nick {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: .8rem; margin-right: .5em;
+  display: inline-block; max-width: 15ch; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom;
+}
+.banner-text { overflow-wrap: anywhere; }
+.banner-same .banner-time, .banner-same .banner-nick { opacity: .38; }
+.banner-sys { font-size: .85rem; }
