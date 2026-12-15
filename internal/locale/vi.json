@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Thu nhỏ xuống thanh dưới",
   "js.banner_fullscreen": "Toàn màn hình",
   "js.banner_exit_fullscreen": "Thoát toàn màn hình",
+  "js.banner_share": "Chia sẻ phòng này",
+  "js.banner_share_text": "Ghé chào trong {chan} trên Kafumu — người lạ ở gần, một cuộc trò chuyện.",
+  "js.banner_link_copied": "đã sao chép liên kết — đăng ở đâu cũng được: {url}",
   "js.banner_anon": "ẩn danh"
 }

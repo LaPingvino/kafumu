@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "아래 바로 최소화",
   "js.banner_fullscreen": "전체 화면",
   "js.banner_exit_fullscreen": "전체 화면 종료",
+  "js.banner_share": "이 방 공유하기",
+  "js.banner_share_text": "Kafumu {chan}에 와서 인사해 — 근처의 낯선 사람들, 하나의 대화.",
+  "js.banner_link_copied": "링크 복사됨 — 어디에든 올려줘: {url}",
   "js.banner_anon": "익명"
 }

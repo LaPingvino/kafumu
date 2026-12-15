@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Minimalizovat do dolní lišty",
   "js.banner_fullscreen": "Celá obrazovka",
   "js.banner_exit_fullscreen": "Ukončit celou obrazovku",
+  "js.banner_share": "Sdílet tuto místnost",
+  "js.banner_share_text": "Přijď pozdravit do {chan} na Kafumu — cizí lidé poblíž, jeden rozhovor.",
+  "js.banner_link_copied": "odkaz zkopírován — vlož ho kamkoli: {url}",
   "js.banner_anon": "anonym"
 }

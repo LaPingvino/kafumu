@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "最小化到底部列",
   "js.banner_fullscreen": "全螢幕",
   "js.banner_exit_fullscreen": "退出全螢幕",
+  "js.banner_share": "分享這個房間",
+  "js.banner_share_text": "來 Kafumu 的 {chan} 打個招呼吧——附近的陌生人，一場對話。",
+  "js.banner_link_copied": "連結已複製——發到任何地方：{url}",
   "js.banner_anon": "匿名"
 }

@@ -218,3 +218,31 @@ func TestChatFullscreenTicket41(t *testing.T) {
 		}
 	}
 }
+
+// Ticket #42: shareable theme chats — /room/<topic> landing (data-room
+// + OG preview) and the 🔗 share button in the chat head.
+func TestShareRoomTicket42(t *testing.T) {
+	base, err := os.ReadFile("../../templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="banner-share pill-sm"`,
+		`data-room="{{.Room}}"`,
+		`property="og:title" content="#{{.Room}}`,
+		`js.banner_share_text`,
+	} {
+		if !strings.Contains(string(base), want) {
+			t.Errorf("base.html missing %q", want)
+		}
+	}
+	js, err := os.ReadFile("../../static/banner.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"/room/", "navigator.share", "dataset.room", "banner_link_copied"} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("banner.js missing %q", want)
+		}
+	}
+}

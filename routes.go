@@ -42,6 +42,7 @@ func (a *app) routes() *http.ServeMux {
 	mux.HandleFunc("GET /contacts", a.home.ShowContacts)
 	mux.HandleFunc("GET /activity", a.home.ShowActivity)
 	mux.HandleFunc("GET /chat", a.home.ShowChat)
+	mux.HandleFunc("GET /room/{topic}", a.home.ShowRoom) // shareable theme chat (ticket #42)
 	mux.HandleFunc("GET /screen", a.home.ShowScreen)
 	mux.HandleFunc("GET /m", a.home.ShowMove)
 	mux.HandleFunc("GET /import", a.home.ShowImport)

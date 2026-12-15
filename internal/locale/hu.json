@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Kis méret az alsó sávba",
   "js.banner_fullscreen": "Teljes képernyő",
   "js.banner_exit_fullscreen": "Kilépés a teljes képernyőről",
+  "js.banner_share": "Oszd meg ezt a szobát",
+  "js.banner_share_text": "Gyere köszönni a {chan} szobába a Kafumun — idegenek a közelben, egy beszélgetés.",
+  "js.banner_link_copied": "link másolva — posztold bárhová: {url}",
   "js.banner_anon": "névtelen"
 }

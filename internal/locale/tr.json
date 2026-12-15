@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Alt çubuğa küçült",
   "js.banner_fullscreen": "Tam ekran",
   "js.banner_exit_fullscreen": "Tam ekrandan çık",
+  "js.banner_share": "Bu odayı paylaş",
+  "js.banner_share_text": "Kafumu'da {chan} odasına gelip merhaba de — yakında yabancılar, tek sohbet.",
+  "js.banner_link_copied": "bağlantı kopyalandı — istediğin yere yapıştır: {url}",
   "js.banner_anon": "anonim"
 }

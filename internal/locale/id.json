@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Kecilkan ke bilah bawah",
   "js.banner_fullscreen": "Layar penuh",
   "js.banner_exit_fullscreen": "Keluar layar penuh",
+  "js.banner_share": "Bagikan ruangan ini",
+  "js.banner_share_text": "Ayo sapa di {chan} di Kafumu — orang asing di dekatmu, satu percakapan.",
+  "js.banner_link_copied": "tautan disalin — posting di mana saja: {url}",
   "js.banner_anon": "anonim"
 }

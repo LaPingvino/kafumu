@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Minimera till bottenraden",
   "js.banner_fullscreen": "Helskärm",
   "js.banner_exit_fullscreen": "Avsluta helskärm",
+  "js.banner_share": "Dela det här rummet",
+  "js.banner_share_text": "Kom och säg hej i {chan} på Kafumu — främlingar i närheten, ett samtal.",
+  "js.banner_link_copied": "länk kopierad — posta den var som helst: {url}",
   "js.banner_anon": "anonym"
 }

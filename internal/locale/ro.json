@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Minimizează în bara de jos",
   "js.banner_fullscreen": "Ecran complet",
   "js.banner_exit_fullscreen": "Ieși din ecran complet",
+  "js.banner_share": "Distribuie această cameră",
+  "js.banner_share_text": "Vino să saluți în {chan} pe Kafumu — străini în apropiere, o conversație.",
+  "js.banner_link_copied": "link copiat — postează-l oriunde: {url}",
   "js.banner_anon": "anonim"
 }

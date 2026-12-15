@@ -19,6 +19,7 @@ func TestRoutePathsNotRenamed(t *testing.T) {
 		`"GET /meetups/new"`, `"POST /meetups"`, `"GET /meetups/{id}"`,
 		`"GET /api/meetups"`, `"GET /api/meetups/{id}/chat"`,
 		`"GET /api/oln/stream"`,
+		`"GET /room/{topic}"`,
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("routes.go missing %s", want)

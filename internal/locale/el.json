@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Μείωσε στην κάτω μπάρα",
   "js.banner_fullscreen": "Πλήρης οθόνη",
   "js.banner_exit_fullscreen": "Έξοδος από πλήρη οθόνη",
+  "js.banner_share": "Κοινοποίηση αυτού του δωματίου",
+  "js.banner_share_text": "Έλα να πεις γεια στο {chan} στο Kafumu — άγνωστοι κοντά, μία συζήτηση.",
+  "js.banner_link_copied": "ο σύνδεσμος αντιγράφηκε — δημοσίευσέ τον οπουδήποτε: {url}",
   "js.banner_anon": "ανώνυμος"
 }

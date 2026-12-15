@@ -682,6 +682,28 @@
           drawSides(); }).catch(function () {});
     });
   }
+
+  // 🔗 share this room (ticket #42): a clean /room/<topic> link to
+  // post elsewhere and lure people in — landing there joins + opens
+  // exactly this room. Native share where available, else copy.
+  function roomSlug() {
+    if (subject()) return subject();
+    if (channel === "everywhere") return "everywhere";
+    var c = channel.indexOf("geo:") === 0 ? channel.slice(4) : homeCell();
+    return c ? "geo" + c : "everywhere";
+  }
+  function roomURL() { return location.origin + "/room/" + roomSlug(); }
+  var shareBtn = root && root.querySelector(".banner-share");
+  if (shareBtn) shareBtn.onclick = function () {
+    var url = roomURL(), name = "#" + roomSlug();
+    var text = tr("banner_share_text", "Come say hi in {chan} on Kafumu — strangers nearby, one conversation.").replace("{chan}", name);
+    if (navigator.share) { navigator.share({ title: name + " · Kafumu", text: text, url: url }).catch(function () {}); return; }
+    function copied() { sys(tr("banner_link_copied", "link copied — post it anywhere: {url}").replace("{url}", url)); }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(url).then(copied, function () { window.prompt(text, url); });
+    else window.prompt(text, url);
+  };
+
   // ⛶ full screen (ticket #41): same toggle on every dock chat —
   // expands this window over the whole screen, again returns it to
   // its exact dock slot/room. Phone is already full-screen (CSS
@@ -734,7 +756,13 @@
   });
 
   drawTicker();
-  if (location.hash === "#chat") openChat();
+  // Shared room link (ticket #42): /room/<topic> lands joined + open
+  // in that room, whatever channel this device was in before.
+  var sharedRoom = document.body.dataset.room || "";
+  if (sharedRoom === "everywhere") { setChannel("everywhere"); openChat(); }
+  else if (/^geo[0-9a-z]{6}$/.test(sharedRoom)) { join(sharedRoom.slice(3)); openChat(); }
+  else if (/^[a-z0-9][a-z0-9-]{1,39}$/.test(sharedRoom)) { join("#" + sharedRoom); openChat(); }
+  else if (location.hash === "#chat") openChat();
   // Poll if either surface can show it; ticker off + chat closed = silent.
   else if (tickerOn || chatDocked) poll(); else drawTopic({ scope: "everywhere", counts: {} });
 })();

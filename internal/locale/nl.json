@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Minimaliseer naar de balk onderin",
   "js.banner_fullscreen": "Volledig scherm",
   "js.banner_exit_fullscreen": "Volledig scherm verlaten",
+  "js.banner_share": "Deel deze kamer",
+  "js.banner_share_text": "Kom hallo zeggen in {chan} op Kafumu — vreemden in de buurt, één gesprek.",
+  "js.banner_link_copied": "link gekopieerd — post hem overal: {url}",
   "js.banner_anon": "anoniem"
 }

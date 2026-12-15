@@ -90,7 +90,10 @@ type page struct {
 	// BrandAdmin: the signed-in user manages this host's brand (/brand).
 	BrandAdmin bool
 	Title      string
-	Tab        string // active view-switcher tab
+	// Room: a shared theme-chat link (/room/<topic>, ticket #42) —
+	// the room to auto-join + open, and to preview in link cards.
+	Room string
+	Tab  string // active view-switcher tab
 	// Help names this page's one-line explanation bar (87a): "around" uses
 	// home.intro, anything else help.<Help>; empty: no bar.
 	Help string
@@ -241,6 +244,38 @@ func guessCell(latlon string) string {
 		return ""
 	}
 	return geo.Cell(lat, lon)
+}
+
+// ShowRoom is the shareable theme-chat link (ticket #42): /room/<topic>
+// (or /room/everywhere, /room/geo<code>) renders home with the room
+// named in the page, so banner.js joins + opens it on landing and
+// link previews (OG tags in base.html) lure people in. The topic is
+// the same shape /join accepts; anything else is not a room.
+func (h *Home) ShowRoom(w http.ResponseWriter, r *http.Request) {
+	room := strings.ToLower(r.PathValue("topic"))
+	ok := room == "everywhere" ||
+		(len(room) == 9 && strings.HasPrefix(room, "geo") && geo.Valid(room[3:])) ||
+		(len(room) >= 2 && len(room) <= 40 && room[0] >= 'a' && room[0] <= 'z' || len(room) >= 2 && len(room) <= 40 && room[0] >= '0' && room[0] <= '9')
+	if ok && room != "everywhere" && !strings.HasPrefix(room, "geo") {
+		for _, c := range room {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				ok = false
+			}
+		}
+	}
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	p := homePage{page: h.newPage(r, "#"+room), LangNames: langs.Names, LangTags: langs.Tags, From1: langs.From1}
+	p.Tab, p.Help, p.Room = "around", "around", room
+	if strings.HasPrefix(room, "geo") {
+		p.Cell = room[3:]
+	}
+	if u := p.User; u != nil {
+		p.MyLangs, p.MyTags = u.Langs, u.Tags
+	}
+	h.render(w, "home.html", p)
 }
 
 // ShowAbout renders the static explanation page.

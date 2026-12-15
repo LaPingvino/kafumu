@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Minimize to the bottom bar",
   "js.banner_fullscreen": "Full screen",
   "js.banner_exit_fullscreen": "Exit full screen",
+  "js.banner_share": "Share this room",
+  "js.banner_share_text": "Come say hi in {chan} on Kafumu — strangers nearby, one conversation.",
+  "js.banner_link_copied": "link copied — post it anywhere: {url}",
   "js.banner_anon": "anon"
 }

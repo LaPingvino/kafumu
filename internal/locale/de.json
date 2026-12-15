@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "In die untere Leiste minimieren",
   "js.banner_fullscreen": "Vollbild",
   "js.banner_exit_fullscreen": "Vollbild verlassen",
+  "js.banner_share": "Diesen Raum teilen",
+  "js.banner_share_text": "Sag hallo in {chan} auf Kafumu — Fremde in der Nähe, ein Gespräch.",
+  "js.banner_link_copied": "Link kopiert — poste ihn überall: {url}",
   "js.banner_anon": "anonym"
 }

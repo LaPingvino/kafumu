@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Zminimalizuj do dolnego paska",
   "js.banner_fullscreen": "Pełny ekran",
   "js.banner_exit_fullscreen": "Wyjdź z pełnego ekranu",
+  "js.banner_share": "Udostępnij ten pokój",
+  "js.banner_share_text": "Wpadnij przywitać się w {chan} na Kafumu — obcy ludzie w pobliżu, jedna rozmowa.",
+  "js.banner_link_copied": "link skopiowany — wstaw go gdziekolwiek: {url}",
   "js.banner_anon": "anonim"
 }

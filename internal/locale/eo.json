@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Malgrandigi al la malsupra breto",
   "js.banner_fullscreen": "Plenekrana",
   "js.banner_exit_fullscreen": "Eliri plenekranon",
+  "js.banner_share": "Kundividi ĉi tiun ĉambron",
+  "js.banner_share_text": "Venu saluti en {chan} ĉe Kafumu — fremduloj proksime, unu konversacio.",
+  "js.banner_link_copied": "ligilo kopiita — afiŝu ĝin ie ajn: {url}",
   "js.banner_anon": "anonima"
 }

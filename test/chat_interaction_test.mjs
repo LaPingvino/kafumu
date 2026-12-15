@@ -143,6 +143,26 @@ try {
   await sleep(400);
   check("main survives personal close", await ev(
     "document.body.classList.contains('chat-open')"));
+  // Ticket #42: share the theme chat — 🔗 hands out /room/<topic>,
+  // and landing on that link joins + opens exactly that room.
+  await ev(`window.__shared=null; Object.defineProperty(navigator,'share',
+    {configurable:true,value:(d)=>{window.__shared=d; return Promise.resolve();}});`);
+  await ev("window.kafumuOpenChat('#esperanto')");
+  await sleep(600);
+  check("share button present", await ev("!!document.querySelector('.banner-share')"));
+  await ev("document.querySelector('.banner-share').click()");
+  await sleep(300);
+  const shared = await ev("window.__shared && window.__shared.url");
+  check("share url is room link", !!shared && shared.endsWith("/room/esperanto"), String(shared));
+  await b.goto(base + "/room/coffee");
+  await b.waitFor("!!document.querySelector('.banner-topic')", "room page");
+  await sleep(1200);
+  check("room link opens chat", await ev("document.body.classList.contains('chat-open')"));
+  check("room link joins topic", await ev(
+    "document.querySelector('.banner-topic').textContent.includes('#coffee')"),
+    await ev("document.querySelector('.banner-topic').textContent"));
+  check("room link has og preview", await ev(
+    "!!document.querySelector('meta[property=\"og:title\"]') && document.querySelector('meta[property=\"og:title\"]').content.includes('#coffee')"));
 } finally { b.close(); }
 if (fails) { console.error(fails + " interaction check(s) failed"); process.exit(1); }
 console.log("chat interaction contract ok");

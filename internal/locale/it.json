@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Riduci nella barra in basso",
   "js.banner_fullscreen": "Schermo intero",
   "js.banner_exit_fullscreen": "Esci da schermo intero",
+  "js.banner_share": "Condividi questa stanza",
+  "js.banner_share_text": "Vieni a salutare in {chan} su Kafumu: sconosciuti vicini, una conversazione.",
+  "js.banner_link_copied": "link copiato: postalo dove vuoi: {url}",
   "js.banner_anon": "anonimo"
 }

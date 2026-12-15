@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>{{if .Title}}{{.Title}} · {{end}}{{.Brand}}</title>
   <meta name="description" content="{{ts .Lang "meta.description"}}">
+{{if .Room}}  {{/* Shared theme chat (ticket #42): link preview lures people in. */}}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="#{{.Room}} · {{.Brand}}">
+  <meta property="og:description" content="{{ts .Lang "js.banner_share_text" | replace "{chan}" (printf "#%s" .Room)}}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="#{{.Room}} · {{.Brand}}">
+  <meta name="twitter:description" content="{{ts .Lang "js.banner_share_text" | replace "{chan}" (printf "#%s" .Room)}}">
+{{end}}
   <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#062a2e" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="/static/manifest.json">
@@ -19,7 +27,7 @@
     window.KAFUMU_LOCALE = ({ en: "en-GB", pt: "pt-PT", nl: "nl-NL", eo: "eo", zh: "zh-Hans", "zh-hant": "zh-Hant-TW" })[document.documentElement.lang] || document.documentElement.lang;</script>
   {{if eq .Lang "eo"}}<script src="/static/eo-dates.js?v={{.V}}"></script>{{end}}
 </head>
-<body{{with .BrandInfo}}{{if .Tags}} data-brand-tag="{{index .Tags 0}}"{{end}}{{end}}{{if .Acting}} data-acting="{{.Acting.Name}}" data-acting-id="{{.Acting.ID}}"{{if .Acting.Username}} data-acting-named="1"{{end}}{{if .Acting.SyncMode}} data-acting-sync="{{.Acting.SyncMode}}"{{end}}{{end}}{{if .User}} data-signed-in="1"{{if .User.Username}} data-named="1" data-me="{{.User.Username}}"{{end}}{{if .User.Passkeys}} data-passkey="1"{{end}}{{if and .User.Username (or .User.Passkeys .User.Role)}} data-sources="1"{{end}}{{end}}>
+<body{{if .Room}} data-room="{{.Room}}"{{end}}{{with .BrandInfo}}{{if .Tags}} data-brand-tag="{{index .Tags 0}}"{{end}}{{end}}{{if .Acting}} data-acting="{{.Acting.Name}}" data-acting-id="{{.Acting.ID}}"{{if .Acting.Username}} data-acting-named="1"{{end}}{{if .Acting.SyncMode}} data-acting-sync="{{.Acting.SyncMode}}"{{end}}{{end}}{{if .User}} data-signed-in="1"{{if .User.Username}} data-named="1" data-me="{{.User.Username}}"{{end}}{{if .User.Passkeys}} data-passkey="1"{{end}}{{if and .User.Username (or .User.Passkeys .User.Role)}} data-sources="1"{{end}}{{end}}>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-home" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5 1 7.5h2V14h4v-4h2v4h4V7.5h2z"/></symbol>
     <symbol id="i-around" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1a5 5 0 0 0-5 5c0 3.5 5 9 5 9s5-5.5 5-9a5 5 0 0 0-5-5zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></symbol>
@@ -101,6 +109,7 @@
   <div class="chat-slides" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="banner-head"><button type="button" class="banner-chan pill-sm" aria-haspopup="true" aria-expanded="false" title="{{ts .Lang "js.banner_pick"}}">📍 #everywhere ▾</button><button type="button" class="banner-nickbtn pill-sm" title="{{ts .Lang "js.banner_menu_nick"}}"></button>
     <button type="button" class="banner-meet pill-sm suggested" title="{{ts .Lang "js.banner_meet"}}" aria-label="{{ts .Lang "js.banner_meet"}}">🎲 <span class="meet-label">{{t .Lang "js.banner_meet"}}</span></button>
+    <button type="button" class="banner-share pill-sm" title="{{ts .Lang "js.banner_share"}}" aria-label="{{ts .Lang "js.banner_share"}}">🔗</button>
     <button type="button" class="banner-full pill-sm" title="{{ts .Lang "js.banner_fullscreen"}}" aria-label="{{ts .Lang "js.banner_fullscreen"}}" aria-pressed="false">⛶</button>
     <button type="button" class="banner-min pill-sm" title="{{ts .Lang "js.banner_minimize"}}" aria-label="{{ts .Lang "js.banner_minimize"}}">▁</button>
     <button type="button" class="banner-close pill-sm" title="{{ts .Lang "js.banner_close"}}" aria-label="{{ts .Lang "js.banner_close"}}">✕</button>

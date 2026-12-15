@@ -1062,5 +1062,8 @@
   "js.banner_minimize": "Свернуть в нижнюю панель",
   "js.banner_fullscreen": "Во весь экран",
   "js.banner_exit_fullscreen": "Выйти из полноэкранного режима",
+  "js.banner_share": "Поделиться этой комнатой",
+  "js.banner_share_text": "Заходи поздороваться в {chan} на Kafumu — незнакомцы рядом, один разговор.",
+  "js.banner_link_copied": "ссылка скопирована — публикуй где угодно: {url}",
   "js.banner_anon": "аноним"
 }
