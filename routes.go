@@ -200,6 +200,7 @@ func (a *app) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/oln/required", a.notes.HandleRequired)
 	mux.HandleFunc("GET /api/oln/pair/{tag}", a.notes.HandlePair)
 	mux.HandleFunc("GET /api/oln/re", a.notes.HandleRe)
+	mux.HandleFunc("GET /api/oln/stream", a.notes.HandleStream)
 	mux.HandleFunc("GET /api/oln/general", a.notes.HandleGeneral)
 	mux.HandleFunc("GET /api/asks", func(w http.ResponseWriter, r *http.Request) {
 		if handler.IsBot(r) {

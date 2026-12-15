@@ -102,7 +102,13 @@ func (a *Admin) PullPeers(ctx context.Context) string {
 	recent := a.Notes.RecentCells(time.Now())
 	total, news := 0, 0
 	for i, p := range c.Peers {
-		cells := append(slices.Clone(p.Cells), recent...)
+		// Regroup before pulling: each peer export already covers a cell
+		// and its neighbours, so pulling every recently-viewed cell from
+		// every peer re-fetches the same lines many times over. One
+		// representative per 4-char region (≈110 km) plus the configured
+		// cells keeps the same coverage for a fraction of the requests —
+		// peer linking must not become a way to overload each other.
+		cells := append(slices.Clone(p.Cells), regroupCells(recent)...)
 		slices.Sort(cells)
 		cells = slices.Compact(cells)
 		if len(cells) == 0 {
@@ -121,3 +127,19 @@ func (a *Admin) PullPeers(ctx context.Context) string {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// regroupCells collapses cells to one representative per 4-char prefix
+// region, keeping first-seen order (recent cells arrive newest first, so
+// the representative is the freshest cell of its region).
+func regroupCells(cells []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, c := range cells {
+		if len(c) < 4 || seen[c[:4]] {
+			continue
+		}
+		seen[c[:4]] = true
+		out = append(out, c)
+	}
+	return out
+}

@@ -305,6 +305,9 @@ type Store interface {
 	ByPrefix(ctx context.Context, prefix string) ([]*Note, error)
 	// SourcesBy returns the live source lines (#feed) an account added.
 	SourcesBy(ctx context.Context, src string, now time.Time) ([]*Note, error)
+	// Recent returns up to limit live notes, newest first (the banner
+	// stream scans these; private/source lines are filtered by caller).
+	Recent(ctx context.Context, now time.Time, limit int) ([]*Note, error)
 }
 
 // MaxSources: live sources per account. Loose on purpose (Joop: a degree of

@@ -181,6 +181,34 @@ func (s *Service) HandleGeneral(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(ns)
 }
 
+// HandleStream is GET /api/oln/stream?cell=xxxxxx: the constant
+// conversation for the chat banner — the narrowest scope around the cell
+// that already holds a conversation (see stream.go). No cell: everywhere.
+// One cached, slim response replaces per-cell/per-thread polling from the
+// banner; clients poll slowly with jitter and pause while hidden.
+func (s *Service) HandleStream(w http.ResponseWriter, r *http.Request) {
+	cell := strings.ToLower(r.URL.Query().Get("cell"))
+	if cell != "" && !geo.Valid(cell) {
+		http.Error(w, "want ?cell=<6-char #geo cell>", http.StatusBadRequest)
+		return
+	}
+	subject := strings.TrimPrefix(strings.ToLower(r.URL.Query().Get("subject")), "#")
+	if subject != "" && !isSubject(subject) {
+		http.Error(w, "want ?subject=<tag>", http.StatusBadRequest)
+		return
+	}
+	st, err := s.StreamSubject(r.Context(), cell, subject, 0)
+	if err != nil {
+		log.Printf("oln: stream: %v", err)
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", MaxAge())
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	json.NewEncoder(w).Encode(st)
+}
+
 // HandleRemoveSource is POST /api/oln/source/remove?id=…: the account that
 // added a source (81c) takes it down again; nobody else can.
 func (s *Service) HandleRemoveSource(w http.ResponseWriter, r *http.Request) {

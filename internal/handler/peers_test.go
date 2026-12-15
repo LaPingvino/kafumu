@@ -57,3 +57,16 @@ func TestLinkedNodes(t *testing.T) {
 		t.Fatal("admin page lacks the linked node and its last pull")
 	}
 }
+
+func TestRegroupCells(t *testing.T) {
+	got := regroupCells([]string{"9f469g", "9f46aa", "9f469h", "9g8f4m", "9g8fzz", "bad"})
+	want := []string{"9f469g", "9g8f4m"}
+	if len(got) != len(want) {
+		t.Fatalf("regroupCells=%v want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("regroupCells=%v want %v", got, want)
+		}
+	}
+}

@@ -189,3 +189,15 @@ func (s *Notes) ByPrefix(ctx context.Context, prefix string) ([]*oln.Note, error
 	}
 	return scanNotes(rows)
 }
+
+// Recent: live notes, newest first (expires_at is indexed; the JSON
+// payload carries the claimed time the sort wants).
+func (s *Notes) Recent(ctx context.Context, now time.Time, limit int) ([]*oln.Note, error) {
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT data FROM notes WHERE expires_at > ? ORDER BY json_extract(data, '$.at') DESC LIMIT ?`,
+		now.Unix(), limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanNotes(rows)
+}

@@ -333,3 +333,45 @@ func (s *MemoryStore) ByPrefix(_ context.Context, prefix string) ([]*Note, error
 	}
 	return out, nil
 }
+
+// Recent: live notes, newest first, at most limit. Datastore has no
+// composite index for this and needs none: expires_at alone is a
+// single-property index, the scan is capped, and sorting happens here.
+// (If live volume ever outgrows the cap, this is the query to index —
+// see CHAT-BANNER.md, server load.)
+func (s *DatastoreStore) Recent(ctx context.Context, now time.Time, limit int) ([]*Note, error) {
+	var ns []*Note
+	keys, err := s.DB.GetAll(ctx, datastore.NewQuery(noteKind).
+		FilterField("expires_at", ">", now).Limit(limit), &ns)
+	if err != nil {
+		if _, ok := err.(*datastore.ErrFieldMismatch); !ok {
+			return nil, err
+		}
+	}
+	for i, n := range ns {
+		n.ID = keys[i].Name
+	}
+	sortNotesNewest(ns)
+	return ns, nil
+}
+
+func (s *MemoryStore) Recent(_ context.Context, now time.Time, limit int) ([]*Note, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*Note
+	for _, n := range s.notes {
+		if n.ExpiresAt.After(now) {
+			c := n
+			out = append(out, &c)
+		}
+	}
+	sortNotesNewest(out)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func sortNotesNewest(ns []*Note) {
+	slices.SortFunc(ns, func(a, b *Note) int { return b.At.Compare(a.At) })
+}

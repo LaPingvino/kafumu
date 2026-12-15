@@ -47,6 +47,14 @@
     <button type="button" class="go pill-sm" id="moved-go">{{t .Lang "moved.go"}}</button></div>
   <script src="/static/device.js?v={{.V}}"></script>
   <script src="/static/migrate.js?v={{.V}}" defer></script>{{end}}
+  {{/* The constant conversation: IRC-feeling OLN banner, every page.
+       Scope narrows to local as local life grows; /join narrows by hand. */}}
+  <section id="banner" aria-label="{{ts .Lang "js.banner_label"}}">
+    <div class="banner-head"><span class="banner-topic"></span>
+      <button type="button" class="banner-toggle flat" aria-expanded="true" aria-label="{{ts .Lang "js.banner_toggle"}}">▾</button></div>
+    <div class="banner-log" aria-live="polite"></div>
+    <form class="banner-form"><input maxlength="500" autocomplete="off" aria-label="{{ts .Lang "js.banner_label"}}"></form>
+  </section>
   <div id="install-bar" class="install-bar" hidden><span class="text"></span>
     <button type="button" class="go pill-sm">{{t .Lang "install.go"}}</button><button type="button" class="no pill-sm" aria-label="{{ts .Lang "js.oln_hide"}}">×</button></div>
   {{with .Help}}<!-- What this page is (82a, 87a); × closes it for this page, the ? in the header brings it back. -->
@@ -88,6 +96,7 @@
   <script>try { var n = +localStorage.getItem("kafumu.activityN") || 0; if (n) document.querySelectorAll(".bell-n").forEach(function (b) { b.textContent = n > 99 ? "99+" : n; b.hidden = false; }); } catch (e) {}</script>
   <script src="/static/app.js?v={{.V}}" defer></script>
   <script src="/static/chatdock.js?v={{.V}}" defer></script>
+  <script src="/static/banner.js?v={{.V}}" defer></script>
 </body>
 </html>
 {{end}}

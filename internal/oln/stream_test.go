@@ -1,0 +1,127 @@
+package oln
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+)
+
+func streamService(t *testing.T, notes ...*Note) *Service {
+	t.Helper()
+	s := NewService(NewMemoryStore())
+	now := time.Date(2026, 12, 15, 14, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	for i, n := range notes {
+		if n.ID == "" {
+			n.ID = fmt.Sprintf("id%08d", i)
+		}
+		if n.Raw == "" {
+			n.Raw = "v2;x"
+		}
+		if n.At.IsZero() {
+			n.At = now.Add(-time.Duration(len(notes)-i) * time.Minute)
+		}
+		n.ExpiresAt = now.Add(time.Hour)
+		if err := s.Store.Put(context.Background(), n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return s
+}
+
+func lines(cell string, n int, tags ...string) []*Note {
+	var out []*Note
+	for i := 0; i < n; i++ {
+		out = append(out, &Note{Text: fmt.Sprintf("line %d", i), Cell: cell, Tags: tags})
+	}
+	return out
+}
+
+// Barreiro-ish cell and a far one (Amsterdam-ish): many rings apart.
+const (
+	homeCell = "9f469g"
+	farCell  = "9g8f4m"
+)
+
+func TestStreamNarrowsToLocalWhenBusy(t *testing.T) {
+	ns := append(lines(homeCell, StreamTarget), lines(farCell, 5)...)
+	st, err := streamService(t, ns...).StreamFor(context.Background(), homeCell, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Scope != "local" || len(st.Lines) != StreamTarget {
+		t.Fatalf("scope=%s lines=%d, want local/%d", st.Scope, len(st.Lines), StreamTarget)
+	}
+	if st.Counts["everywhere"] != StreamTarget+5 {
+		t.Fatalf("counts=%v", st.Counts)
+	}
+	// Chat order: oldest first.
+	if !st.Lines[0].At.Before(st.Lines[len(st.Lines)-1].At) {
+		t.Fatal("lines not in chat order")
+	}
+}
+
+func TestStreamShowsEverythingWhenQuiet(t *testing.T) {
+	ns := append(lines(homeCell, 2), lines(farCell, 3)...)
+	st, err := streamService(t, ns...).StreamFor(context.Background(), homeCell, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Scope != "everywhere" || len(st.Lines) != 5 {
+		t.Fatalf("scope=%s lines=%d, want everywhere/5", st.Scope, len(st.Lines))
+	}
+	for _, l := range st.Lines {
+		if l.Cell == farCell && l.Ring <= 30 {
+			t.Fatalf("far line ring=%d, want >30 (labelled, not pretending local)", l.Ring)
+		}
+	}
+}
+
+func TestStreamNoCellIsEverywhere(t *testing.T) {
+	st, err := streamService(t, lines(homeCell, StreamTarget+3)...).
+		StreamFor(context.Background(), "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Scope != "everywhere" {
+		t.Fatalf("scope=%s, want everywhere before an area is chosen", st.Scope)
+	}
+}
+
+func TestStreamSubjectChannel(t *testing.T) {
+	ns := append(lines(homeCell, StreamTarget, "esperanto"),
+		lines(homeCell, StreamTarget, "surf")...)
+	ns = append(ns, lines(farCell, 4, "esperanto")...)
+	s := streamService(t, ns...)
+	st, err := s.StreamSubject(context.Background(), homeCell, "esperanto", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Scope != "local" || len(st.Lines) != StreamTarget || st.Subject != "esperanto" {
+		t.Fatalf("scope=%s lines=%d subject=%q", st.Scope, len(st.Lines), st.Subject)
+	}
+	// A subject with no local talk shows the worldwide subject room.
+	st, err = s.StreamSubject(context.Background(), farCell, "surf", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Scope != "everywhere" || len(st.Lines) != StreamTarget {
+		t.Fatalf("surf from far: scope=%s lines=%d", st.Scope, len(st.Lines))
+	}
+}
+
+func TestStreamExcludesPrivateAndSources(t *testing.T) {
+	ns := lines(homeCell, 2)
+	ns = append(ns,
+		&Note{Text: "secret", Cell: homeCell, Pair: "abc"},
+		&Note{Text: "feed", Cell: homeCell, Tags: []string{"feed"}},
+	)
+	st, err := streamService(t, ns...).StreamFor(context.Background(), homeCell, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Lines) != 2 {
+		t.Fatalf("lines=%d, want 2 public only: %+v", len(st.Lines), st.Lines)
+	}
+}
