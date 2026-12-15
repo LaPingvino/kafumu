@@ -4,7 +4,7 @@
 //   CHROME_BIN=/path/to/chrome-headless-shell \
 //     node test/chat_visual_test.mjs http://localhost:18081 [shot.png]
 // Asserts geometry at 390x844: log stretches, topic/invite are strips
-// inside the viewport, head is one row with untruncated title, nick
+// inside the viewport, head is one row, topic names the room, IRC monospace log, nick
 // icons unclipped, theme icon-only, language unclipped, Send above
 // the bottom tabs, no horizontal overflow.
 import { writeFileSync } from "node:fs";
@@ -37,7 +37,10 @@ try {
       .map(e=>Math.round(e.getBoundingClientRect().top));
     return { vw:innerWidth, docW:document.documentElement.scrollWidth,
       log:r('.banner-log'), topic:r('.banner-topic'), invite:r('.banner-invite'),
-      title:r('.banner-title'), nick:r('.banner-nickbtn'),
+      nick:r('.banner-nickbtn'),
+      topicText:(q('.banner-topic')||{}).textContent||'',
+      logFont:getComputedStyle(q('.banner-log')).fontFamily,
+      bubbles:document.querySelectorAll('.banner-log .bubble').length,
       theme:r('.chat-theme-sel'), lang:r('#lang'),
       form:r('.banner-form'), tabs:r('.switcher.bottom'), headTops:head };
   })()`);
@@ -47,8 +50,9 @@ try {
     m.invite ? `invite ${Math.round(m.invite.l)}..${Math.round(m.invite.r)}` : "hidden");
   check("head one row", Math.max(...m.headTops) - Math.min(...m.headTops) < 12,
     `tops=${m.headTops.join(",")}`);
-  check("title untruncated", m.title.sw <= m.title.cw + 1,
-    `title sw=${m.title.sw} cw=${m.title.cw}`);
+  check("topic names the room", m.topicText.includes("#"), m.topicText.slice(0, 60));
+  check("IRC log, no bubbles", m.bubbles === 0 && /monospace/.test(m.logFont),
+    `bubbles=${m.bubbles} font=${m.logFont}`);
   check("nick unclipped", m.nick.sw <= m.nick.cw + 1,
     `nick sw=${m.nick.sw} cw=${m.nick.cw}`);
   check("theme icon-only", m.theme.w <= 40, `theme w=${Math.round(m.theme.w)}`);

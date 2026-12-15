@@ -2,10 +2,11 @@
 // answer or a CoffeeBucks group board opens right where you are. They
 // live in the same bottom bar as main + side chats (banner.js draws the
 // chips from kafumu.openChats): ▁ minimises a window into that bar,
-// its chip brings it back, opening main minimises these and vice
-// versa — one chat surface at a time, whatever kind of chat it is.
-// On a desktop windows dock at the bottom; on a phone one fills the
-// screen as its own page, its chip waiting in the bar.
+// its chip brings it back. On a desktop the main chat is a dock
+// window in this same row (ticket #40, rightmost slot; these windows
+// shift one slot left while it is open, oldest minimises if the row
+// is full). On a phone one chat fills the screen as its own page,
+// its chip waiting in the bar.
 (function () {
   "use strict";
   var T = window.KAFUMU_T || {}, KEY = "kafumu.openChats", W = 356;
@@ -52,7 +53,11 @@
   // layout: on a desktop as many as fit from the right (the oldest closes),
   // on a phone only the newest.
   function layout() {
-    var d = desktop(), fit = Math.max(1, Math.floor((window.innerWidth - 16) / W)), min = minSet();
+    var d = desktop(), min = minSet();
+    // The main chat window (banner.js) holds the rightmost slot while
+    // open on desktop; personal/group windows take the slots left of it.
+    var mainSlot = d && document.body.classList.contains("chat-open") ? 1 : 0;
+    var fit = Math.max(1, Math.floor((window.innerWidth - 16) / W) - mainSlot);
     var visible = order.filter(function (k) { return min.indexOf(k) < 0; });
     while (visible.length > (d ? fit : 1)) { var gone = visible.shift(); if (min.indexOf(gone) < 0) min.push(gone); }
     saveMin(min);
@@ -60,10 +65,10 @@
     Object.keys(wins).forEach(function (k) {
       var w = wins[k], show = order.indexOf(k) >= 0 && min.indexOf(k) < 0;
       w.hidden = !show;
-      w.style.right = d && show ? (16 + (visible.length - 1 - vi++) * W) + "px" : "";
+      w.style.right = d && show ? (16 + (mainSlot + visible.length - 1 - vi++) * W) + "px" : "";
     });
-    // body.chat-open belongs to the main chat (banner.js); personal /
-    // CoffeeBucks windows get their own class so they never fight it.
+    // body.chat-open belongs to the main chat window (banner.js);
+    // personal / CoffeeBucks windows get their own class.
     document.body.classList.toggle("chat-dock-open", visible.length > 0);
     persist();
   }
@@ -301,7 +306,7 @@
       try { var ts = JSON.parse(localStorage.getItem("kafumu.threadTitles") || "{}"); ts[key.slice(2)] = String(title).slice(0, 60); var ks = Object.keys(ts); if (ks.length > 200) delete ts[ks[0]]; localStorage.setItem("kafumu.threadTitles", JSON.stringify(ts)); } catch (e) {}
     }
     unminimise(key);
-    if (focus !== false) window.dispatchEvent(new CustomEvent("kafumu:personal-open")); // main steps aside
+    if (focus !== false) window.dispatchEvent(new CustomEvent("kafumu:personal-open")); // phone: main steps aside; desktop: side by side
     if (!desktop()) { // a phone: the chat's own page, chip waiting in the bottom bar
       order = order.filter(function (k) { return k !== key; }).concat([key]); persist(); announce();
       location.href = chatURL(key); return Promise.resolve(null);
@@ -346,12 +351,17 @@
   window.kafumuChat = { open: open, close: close, keyOf: keyOf, inline: inline, minimise: minimise,
     isOpen: function (key) { return order.indexOf(key) >= 0; },
     list: function () { return order.slice(); } };
-  // Opening main / a side chat minimises personal + CoffeeBucks windows
-  // into the same bottom bar (one surface at a time).
+  // Opening main: on desktop it joins the dock row (layout shifts
+  // these windows left, minimising the oldest if the row is full);
+  // on a phone it is the surface, so these park in the bottom bar.
   window.addEventListener("kafumu:main-open", function () {
-    var m = minSet(); order.forEach(function (k) { if (m.indexOf(k) < 0) m.push(k); });
-    saveMin(m); layout(); announce();
+    if (!desktop()) {
+      var m = minSet(); order.forEach(function (k) { if (m.indexOf(k) < 0) m.push(k); });
+      saveMin(m);
+    }
+    layout(); announce();
   });
+  window.addEventListener("kafumu:main-closed", function () { layout(); announce(); });
   // On /chat?k=…, this chat is the page.
   var pageKey = page ? new URLSearchParams(location.search).get("k") || "" : "";
   if (page) need().then(function () { return pageKey ? build(pageKey, true) : null; }).then(function (w) {

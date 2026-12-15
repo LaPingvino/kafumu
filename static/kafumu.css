@@ -458,15 +458,14 @@ li.flash { animation: kf-flash 2.2s ease-out; border-radius: var(--radius); }
 /* Chat windows (85c): full screen on a phone, docked at the bottom on a desktop. */
 .chat-window { position: fixed; inset: 0; z-index: 60; background: var(--window-bg); display: flex; flex-direction: column; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
 .chat-window[hidden] { display: none; }
-.chat-window .win-head, .chat-main .win-head { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
-.chat-window .win-head strong, .chat-main .win-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-window .win-back, .chat-main .win-back { background: var(--button-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 2px 12px; margin: 0; width: auto; }
+.chat-window .win-head { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.chat-window .win-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-window .win-back { background: var(--button-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 2px 12px; margin: 0; width: auto; }
 .chat-window .chat { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; }
 .chat-window .chat[hidden] { display: none; }
 .chat-window .chat-log { flex: 1; overflow-y: auto; max-height: none; order: 1; }
 .chat-window .chat-log ~ *, .chat-window .chat-form { order: 2; } /* type at the bottom, like any chat */
 .chat-window .chat-form { margin: 8px 0 0; }
-body.chat-open { overflow: hidden; }
 @media (min-width: 800px) {
   .chat-window { inset: auto; bottom: 0; width: 340px; height: min(480px, 70vh); border: 1px solid var(--border); border-bottom: 0;
     border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 -4px 18px var(--shade); background: var(--view-bg); }
@@ -644,12 +643,11 @@ html.returning #entry, html:not(.returning) #mine { display: none; }
   background: var(--accent-bg); color: var(--accent-fg); font-weight: 700; display: grid; place-items: center; font-size: .9rem; }
 .how li span { color: var(--dim); }
 
-/* Chat is its own full-screen view, opened from the top bar:
-   body.chat-open hides the overview (main + footer) entirely, so
-   chat and overview are never on screen together. The header stays
-   (clicking the top bar again / ✕ / ▁ returns), side bar floats
-   above the chat, and --chat-top (measured in banner.js) is the
-   header height the chat starts under. */
+/* Main chat (ticket #40): on a phone its own full-screen view under
+   the top bar (body.chat-open hides the overview there; --chat-top,
+   measured in banner.js, is the header height it starts under).
+   On desktop it is a dock window like the personal/group chats —
+   see the min-width:800px block at the end of this file. */
 .chat-main {
   position: fixed; left: 0; right: 0; top: var(--chat-top, 96px); z-index: 30;
   /* Fill naturally down to the mobile bottom tab bar (measured as
@@ -662,8 +660,10 @@ html.returning #entry, html:not(.returning) #mine { display: none; }
   background: var(--window-bg); /* like a personal chat page */
 }
 body:not(.chat-open) .chat-main { display: none; }
-body.chat-open { overflow: hidden; }
-body.chat-open main, body.chat-open footer { display: none; }
+@media (max-width: 799px) {
+  body.chat-open { overflow: hidden; }
+  body.chat-open main, body.chat-open footer { display: none; }
+}
 /* Main-page chat toggle bar + toggles on overview elements. */
 .chat-toggle-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .chat-toggle-main { font-size: 1.05rem; padding: .55em 1.1em; }
@@ -671,11 +671,9 @@ body.chat-open main, body.chat-open footer { display: none; }
 [data-open-chat] .when-open { display: none; }
 body.chat-open [data-open-chat] .when-open { display: inline; }
 body.chat-open [data-open-chat] .when-closed { display: none; }
-@media (min-width: 800px) { body.chat-open.has-sides .chat-main { padding-bottom: 58px; } }
 /* Phone: like a personal chat page — no dock chip bar over the chat,
    chips wait in the bar, bottom tabs stay, input above them. */
 @media (max-width: 799px) { body.chat-open #side-bar { display: none; } }
-body.chat-open #side-bar { bottom: calc(var(--chat-bottom, 52px) + 6px); }
 body.chat-open.chat-keyboard .switcher.bottom, body.chat-open.chat-keyboard #side-bar { display: none; }
 body.chat-open.chat-keyboard .chat-main { padding-bottom: 10px; }
 .banner-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -684,14 +682,15 @@ body.chat-open.chat-keyboard .chat-main { padding-bottom: 10px; }
 .banner-scope { color: var(--dim); font-size: .9em; }
 .banner-meet { flex: none; white-space: nowrap; }
 .banner-invite { margin: 0; }
-/* Big chat: vertical log, newest at the bottom (only the top-bar
-   ticker scrolls sideways). */
+/* Big chat: vertical IRC log, newest at the bottom (only the
+   top-bar ticker scrolls sideways). Monospace lines, no bubble
+   panel — the main chat's own style (ticket #40). */
 .banner-log {
   flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  padding: 8px 4px; background: var(--border); border-radius: var(--radius);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: .92rem; line-height: 1.55; padding: 8px 2px;
   display: flex; flex-direction: column; justify-content: flex-end;
 }
-.banner-log .bubble { cursor: pointer; }
 .banner-topic { padding: 2px 2px 0; }
 .banner-log.scrolls { justify-content: flex-start; }
 .banner-log.few { justify-content: center; }
@@ -870,10 +869,10 @@ body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the foo
   .headerbar #lang { max-width: 4.8em; padding: 0 4px; }
   .headerbar .theme-pick select.chat-theme-sel { width: 34px; min-width: 34px; max-width: 34px; padding: 0; }
   .banner-head { flex-wrap: nowrap; }
-  .banner-head .banner-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .banner-head .banner-chan { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .banner-head .banner-nickbtn { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
   .banner-head .banner-meet { width: 40px; max-width: 40px; overflow: hidden; padding: 0; }
-  .banner-head .win-back { padding: 0 8px; }
+  .banner-head .banner-min { padding: 0 8px; }
 }
 
 /* Ticket #37: chat head crowding on phone, Meet truncated ("et sor").
@@ -884,10 +883,11 @@ body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the foo
    hides on phone; Meet keeps its dice, label in title/aria. */
 @media (max-width: 559px) {
   .banner-head .banner-chan { display: none; }
+  .banner-head .banner-nickbtn { margin-right: auto; }
   .banner-head .meet-label { display: none; }
   .banner-head .banner-meet { width: 40px; min-width: 40px; font-size: 1.05rem; }
   .banner-head .banner-nickbtn { max-width: 5.5em; padding: 0 8px; }
-  .banner-head .banner-title { font-size: 1rem; }
+  .banner-topic { font-size: 1rem; }
   .headerbar .theme-pick select.chat-theme-sel {
     appearance: none; -webkit-appearance: none; text-overflow: clip;
     text-align: center; font-size: 1rem; padding-left: 2px; }
@@ -903,9 +903,9 @@ body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the foo
   flex: 1 1 0; min-height: 0; max-height: none;
   align-self: stretch; width: 100%; box-sizing: border-box;
 }
-.banner-head .banner-title { flex: 1 1 0; min-width: 0; }
+.banner-head .banner-chan { flex: 1 1 0; min-width: 0; }
 .banner-head .banner-nickbtn, .banner-head .banner-meet,
-.banner-head .banner-close, .banner-head .win-back { flex: none; }
+.banner-head .banner-close, .banner-head .banner-min { flex: none; }
 @media (max-width: 559px) {
   .headerbar .theme-pick select.chat-theme-sel {
     width: 32px; min-width: 32px; max-width: 32px;
@@ -931,8 +931,40 @@ body.has-sides footer { padding-bottom: 52px; } /* dock bar never covers the foo
   .banner-head { gap: 5px; }
   .banner-head .banner-meet, .banner-head .banner-close {
     width: 36px; min-width: 36px; }
-  .banner-head .win-back { padding: 0 6px; }
+  .banner-head .banner-min { padding: 0 6px; }
   .banner-head .banner-nickbtn {
     max-width: 7.2em; padding: 0 8px; text-align: left; font-size: .85rem; }
-  .banner-head .banner-title { font-size: .95rem; }
+  .banner-topic { font-size: .95rem; }
+}
+
+/* Ticket #40: main chat is a dock window like the personal three
+   in Joop's desktop screenshot, not full-screen; style reverted to
+   the IRC log above (that was fine, the window model was missing).
+   Desktop: same geometry as .chat-window (340px, min(480px,70vh),
+   above the bottom bar), rightmost slot of the dock row —
+   chatdock.js shifts personal/group windows one slot left while
+   body.chat-open. Overview stays visible and scrollable behind it.
+   Phone keeps the full-screen surface (like a personal chat page). */
+@media (min-width: 800px) {
+  .chat-main {
+    left: auto; right: 16px; top: auto; bottom: 46px; z-index: 60;
+    width: 340px; height: min(480px, 70vh);
+    padding: 0 12px 12px;
+    border: 1px solid var(--border); border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -4px 18px var(--shade);
+    background: var(--view-bg);
+  }
+  body.chat-open #side-bar { bottom: 0; }
+  /* 340px window head: chan pill shrinks, Meet is dice-only. */
+  .banner-head { flex-wrap: nowrap; }
+  .banner-head .banner-chan { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .banner-head .banner-nickbtn { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+  .banner-head .meet-label { display: none; }
+  .banner-head .banner-meet { width: 40px; min-width: 40px; padding: 0; }
+  /* Topic/invite wrap in the window instead of ellipsising. */
+  .chat-main .banner-topic, .chat-main .banner-invite { white-space: normal; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-main:not([hidden]) { animation: kf-up .18s ease-out; }
 }

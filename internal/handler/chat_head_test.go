@@ -64,7 +64,7 @@ func TestChatStretchTicket38(t *testing.T) {
 		"max-height: none;",
 		"align-self: stretch;",
 		"text-align-last: left;",
-		".banner-head .banner-title { flex: 1 1 0;",
+		".banner-head .banner-chan { flex: 1 1 0;",
 	} {
 		if !strings.Contains(block, want) {
 			t.Errorf("ticket #38 CSS missing %q", want)
@@ -95,5 +95,80 @@ func TestChatVisualTicket39(t *testing.T) {
 		if !strings.Contains(block, want) {
 			t.Errorf("ticket #39 CSS missing %q", want)
 		}
+	}
+}
+
+// Ticket #40: main chat was still only full-screen on desktop; Joop
+// meant the window model of the personal/group dock chats (three
+// windows in a row over the overview), not their bubble style —
+// style reverts to the IRC log. This pins: desktop dock-window
+// geometry, overview hiding scoped to phone, IRC monospace log,
+// ▁ dock button in the head, no personal-chat title/back anatomy.
+// Real geometry/coexistence: test/chat_interaction_test.mjs.
+func TestChatDockWindowTicket40(t *testing.T) {
+	base, err := os.ReadFile("../../templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="banner-min pill-sm"`,
+		`class="banner-log"`,
+	} {
+		if !strings.Contains(string(base), want) {
+			t.Errorf("base.html missing %q", want)
+		}
+	}
+	for _, gone := range []string{"banner-title", "banner-back", "win-head"} {
+		// win-head still exists for personal windows in chatdock.js,
+		// but the main chat section must not use it.
+		sec := string(base)
+		if i := strings.Index(sec, `id="banner"`); i >= 0 {
+			sec = sec[i:]
+		}
+		if j := strings.Index(sec, "</section>"); j >= 0 {
+			sec = sec[:j]
+		}
+		if strings.Contains(sec, gone) {
+			t.Errorf("main chat section still has %q (personal-chat anatomy)", gone)
+		}
+	}
+	css, err := os.ReadFile("../../static/kafumu.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := strings.LastIndex(string(css), "Ticket #40")
+	if i < 0 {
+		t.Fatal("kafumu.css missing ticket #40 dock-window block")
+	}
+	block := string(css)[i:]
+	for _, want := range []string{
+		"@media (min-width: 800px)",
+		"width: 340px; height: min(480px, 70vh);",
+		"right: 16px;",
+		"bottom: 46px;",
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("ticket #40 CSS missing %q", want)
+		}
+	}
+	if !strings.Contains(string(css), "@media (max-width: 799px) {\n  body.chat-open { overflow: hidden; }") {
+		t.Error("overview hiding must be scoped to phone (max-width: 799px)")
+	}
+	if !strings.Contains(string(css), "font-family: ui-monospace") {
+		t.Error("IRC monospace log missing")
+	}
+	js, err := os.ReadFile("../../static/banner.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(js), `"bubble"`) {
+		t.Error("banner.js still renders personal-chat bubbles")
+	}
+	dock, err := os.ReadFile("../../static/chatdock.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(dock), "mainSlot") {
+		t.Error("chatdock.js does not reserve the main window's dock slot")
 	}
 }

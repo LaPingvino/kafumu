@@ -2,7 +2,8 @@
 // screenshots kept catching by eye — dock parks (not removes) the room,
 // close returns to overview, theme/eye toggles work and persist, the
 // channel menu offers everywhere/local/place/topic/nick, joining a
-// topic threads a side chip. Phone + desktop rounds.
+// topic threads a side chip, desktop main is a dock window in
+// the personal-chat row over the overview (ticket #40). Phone + desktop.
 // Usage: CHROME_BIN=... node test/chat_interaction_test.mjs http://localhost:18081
 import { browser, sleep } from "./cdp.mjs";
 const base = process.argv[2] || "http://localhost:18081";
@@ -51,13 +52,13 @@ try {
   check("topic opens chat", await ev("document.body.classList.contains('chat-open')"));
   check("overview hidden while chat", await ev(
     "getComputedStyle(document.querySelector('main')).display==='none'"));
-  check("title is topic", await ev(
-    "document.querySelector('.banner-title').textContent.includes('esperanto')"),
-    await ev("document.querySelector('.banner-title').textContent"));
+  check("topic is the room", await ev(
+    "document.querySelector('.banner-topic').textContent.includes('#esperanto')"),
+    await ev("document.querySelector('.banner-topic').textContent"));
   check("nick shown in head", await ev(
     "document.querySelector('.banner-nickbtn').textContent.includes('testnick')"));
   // Dock: parks exact room, chip restores it (ticket #34/#35).
-  await ev("document.querySelector('.banner-back').click()");
+  await ev("document.querySelector('.banner-min').click()");
   await sleep(400);
   check("dock closes surface", await ev("!document.body.classList.contains('chat-open')"));
   check("overview back", await ev(
@@ -67,7 +68,7 @@ try {
   await ev("document.querySelector('.side-chip.main').click()");
   await sleep(600);
   check("chip restores room", await ev(
-    "document.body.classList.contains('chat-open') && document.querySelector('.banner-title').textContent.includes('esperanto')"));
+    "document.body.classList.contains('chat-open') && document.querySelector('.banner-topic').textContent.includes('#esperanto')"));
   // Close returns to overview, room not docked.
   await ev("document.querySelector('.banner-close').click()");
   await sleep(400);
@@ -83,14 +84,43 @@ try {
   await b.goto("about:blank"); await b.goto(base + "/?cell=6fg222#chat");
   await sleep(1800);
   const m = await ev(`(()=>{const q=s=>document.querySelector(s);
-    const r=s=>{const x=q(s).getBoundingClientRect();return{w:x.width,h:x.height,b:x.bottom};};
-    return {log:r('.banner-log'),docW:document.documentElement.scrollWidth,vw:innerWidth,
+    const r=s=>{const x=q(s).getBoundingClientRect();return{l:x.left,r:x.right,t:x.top,b:x.bottom,w:x.width,h:x.height};};
+    return {log:r('.banner-log'),win:r('.chat-main'),bar:r('#side-bar'),
+      docW:document.documentElement.scrollWidth,vw:innerWidth,vh:innerHeight,
+      overview:getComputedStyle(q('main')).display,
+      bubbles:document.querySelectorAll('.banner-log .bubble').length,
       open:document.body.classList.contains('chat-open'),
       theme:document.documentElement.dataset.chatTheme};})()`);
   check("desktop #chat opens", m.open);
-  check("desktop log stretches", m.log.h > 300, `h=${Math.round(m.log.h)}`);
+  // Ticket #40: a dock window like the personal chats, not full-screen.
+  check("desktop chat is a dock window", m.win.w >= 330 && m.win.w <= 350 &&
+    Math.abs(m.win.r - (m.vw - 16)) < 2 && m.win.h <= 490,
+    `win ${Math.round(m.win.l)}..${Math.round(m.win.r)} h=${Math.round(m.win.h)}`);
+  check("desktop window above bottom bar", Math.abs(m.win.b - m.bar.t) < 2,
+    `win b=${Math.round(m.win.b)} bar t=${Math.round(m.bar.t)}`);
+  check("desktop overview stays visible", m.overview !== "none", m.overview);
+  check("desktop IRC log, no bubbles", m.bubbles === 0 && m.log.h > 200,
+    `bubbles=${m.bubbles} log h=${Math.round(m.log.h)}`);
   check("desktop no h-overflow", m.docW <= m.vw + 1, `docW=${m.docW}`);
   check("theme persisted", m.theme === "white", m.theme);
+  // A personal-style window joins the same row, left of main, no overlap,
+  // and opening it does not minimise main (nor the other way round).
+  await ev("window.kafumuChat.open('r:0123456789')");
+  await sleep(1500);
+  const row = await ev(`(()=>{const q=s=>document.querySelector(s);
+    const main=q('.chat-main').getBoundingClientRect();
+    const w=q('.chat-window[data-thread="r:0123456789"]');
+    const wr=w&&w.getBoundingClientRect();
+    return {mainOpen:document.body.classList.contains('chat-open'),
+      mainL:main.left, mainR:main.right,
+      win:wr?{l:wr.left,r:wr.right,hidden:w.hidden}:null};})()`);
+  check("personal window beside main", !!row.win && !row.win.hidden &&
+    row.win.r <= row.mainL + 1 && row.mainOpen,
+    JSON.stringify(row));
+  await ev("window.kafumuChat.close('r:0123456789')");
+  await sleep(400);
+  check("main survives personal close", await ev(
+    "document.body.classList.contains('chat-open')"));
 } finally { b.close(); }
 if (fails) { console.error(fails + " interaction check(s) failed"); process.exit(1); }
 console.log("chat interaction contract ok");

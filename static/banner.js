@@ -18,8 +18,9 @@
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
   // Two surfaces, one conversation: the rolling ticker in the top bar
-  // (every page) and the full-screen chat it opens. Chat and overview
-  // are never together: opening chat hides main + footer.
+  // (every page) and the chat it opens: a dock window in the same
+  // bottom row as personal/group chats on desktop (overview stays
+  // visible behind it), full-screen on a phone (ticket #40).
   var root = document.getElementById("banner");
   var ticker = document.getElementById("ticker"),
       tickerChan = ticker && ticker.querySelector(".ticker-chan"),
@@ -44,8 +45,8 @@
     document.querySelectorAll("[data-open-chat]").forEach(function(b){ b.setAttribute("aria-expanded","true"); });
     try { history.replaceState(null, "", "#chat"); } catch (e) {}
     fitChat(); drawSides(); poll();
-    // Personal / CoffeeBucks windows minimise into this same bottom
-    // bar: one chat surface at a time, whatever kind of chat it is.
+    // Personal / CoffeeBucks windows share the dock row with this
+    // window on desktop; on a phone they minimise into the bar.
     window.dispatchEvent(new CustomEvent("kafumu:main-open"));
     // Big chat is vertical, newest at the bottom; opening lands there.
     if (log) requestAnimationFrame(function () { log.scrollTop = log.scrollHeight; });
@@ -62,6 +63,7 @@
     if (toggle) toggle.setAttribute("aria-expanded", "false");
     document.querySelectorAll("[data-open-chat]").forEach(function(b){ b.setAttribute("aria-expanded","false"); });
     if (location.hash === "#chat") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+    window.dispatchEvent(new CustomEvent("kafumu:main-closed")); // dock row reflows
     drawSides();
   }
   function closeChat() { chatDocked = false; store("kafumu.chatDocked", "0"); hideChat(); }
@@ -130,10 +132,8 @@
   // not after the next poll (that made the top bar look inconsistent).
   function drawChanLabels() {
     var label = "📍 " + chanName() + " ▾";
-    var cc0 = root && root.querySelector(".banner-chan"); if (cc0) cc0.textContent = "📍 ▾";
+    var cc = root && root.querySelector(".banner-chan"); if (cc) cc.textContent = label;
     if (tickerChan) tickerChan.textContent = label;
-    var tEl = root && root.querySelector(".banner-title");
-    if (tEl) tEl.textContent = chanName();
   }
 
   var lastLines = [], pending = []; // own lines, shown instantly until the stream confirms them
@@ -159,22 +159,22 @@
     var prevTop = log.scrollTop;
     var pinned = log.scrollHeight - log.clientHeight - prevTop < 80;
     log.textContent = "";
-    sysLines.forEach(function (s) { log.appendChild(el("div", "chat-note dim small", "*** " + s)); });
+    sysLines.forEach(function (s) { log.appendChild(el("div", "banner-sys", "*** " + s)); });
     if (!lastLines.length && !pending.length) {
-      log.appendChild(el("div", "chat-note dim small", tr("banner_quiet", "quiet in here — say the first thing")));
+      log.appendChild(el("div", "banner-sys", "*** " + tr("banner_quiet", "quiet in here — say the first thing")));
     }
-    // Bubbles, exactly like personal/group chat: mine right in accent,
-    // theirs left with name; time/dist/replies as the small line.
-    var me = document.body.dataset.me || "";
+    // IRC lines, the main chat's own style (ticket #40 reverted the
+    // personal-chat bubbles): time <nick> text, click threads out.
     lastLines.concat(pending).slice(-30).forEach(function (l) {
-      var mine = !!l.pending || (l.author && me && l.author === me) || (l.nick && myNick() && l.nick === myNick());
-      var b = el("div", "bubble" + (mine ? " me" : "") + (l.pending ? " banner-pending" : ""));
-      if (!mine) b.appendChild(el("div", "dim small", nick(l) + " · " + when(l)));
-      b.appendChild(document.createTextNode(String(l.text || "").split("\n")[0]));
-      var meta = (mine ? when(l) : "") + dist(l) + (l.replies ? " 💬" + l.replies : "");
-      if (meta.trim()) b.appendChild(el("div", "dim small", meta.trim()));
-      b.title = tr("banner_reply", "Thread out its comments as a side chat");
-      b.onclick = function () {
+      var row = el("div", "banner-line" + (l.pending ? " banner-pending" : ""));
+      row.appendChild(el("span", "banner-time", when(l)));
+      row.appendChild(el("span", "banner-nick", "<" + nick(l) + ">"));
+      var body = el("span", "banner-text", String(l.text || "").split("\n")[0]);
+      if (dist(l)) body.appendChild(el("span", "banner-dist", dist(l)));
+      if (l.replies) body.appendChild(el("span", "banner-replies", " 💬" + l.replies));
+      row.appendChild(body);
+      row.title = tr("banner_reply", "Thread out its comments as a side chat");
+      row.onclick = function () {
         if (!l.reid || l.pending) return;
         var title = String(l.text || "").split("\n")[0].slice(0, 60);
         store("kafumu.threadTitle." + l.reid, title);
@@ -182,7 +182,7 @@
         setChannel("re:" + l.reid);
         openChat();
       };
-      log.appendChild(b);
+      log.appendChild(row);
     });
     log.scrollTop = pinned ? log.scrollHeight : prevTop;
     log.classList.toggle("scrolls", log.scrollHeight > log.clientHeight + 1);
@@ -203,9 +203,8 @@
     drawChanLabels();
     if (typeof drawNickBtn === "function") drawNickBtn();
     if (!topic) return;
-    var titleEl = root && root.querySelector(".banner-title");
-    if (titleEl) titleEl.textContent = chanName();
     topic.textContent = "";
+    topic.appendChild(el("strong", "", chanName()));
     var ctx = scopeText;
     if (thread()) {
       ctx = tr("banner_comments", "comments") + " · " + ((counts.thread || 0)) + " " + tr("banner_lines", "lines") + " · /part";
@@ -223,7 +222,7 @@
     } else if (channel.indexOf("geo:") === 0) {
       ctx = tr("banner_place_room", "place room") + " · " + scopeText + " · /part";
     }
-    topic.appendChild(el("span", "banner-scope", ctx +
+    topic.appendChild(el("span", "banner-scope", " — " + ctx +
       (!subject() && here ? " · " + here + " " + tr("banner_here", "here") : "") +
       (myNick() ? " · <" + myNick() + ">" : "")));
     var invite = root && root.querySelector(".banner-invite");
@@ -545,8 +544,9 @@
     if (chatOpen) fitChat(); // header height changed under the chat
   }
   if (tickerEye) tickerEye.onclick = function () { setTicker(!tickerOn); };
-  // Chat fills the screen under the top bar (which stays clickable
-  // to return); measure the header, info bars included.
+  // Phone: chat fills the screen under the top bar (which stays
+  // clickable to return); measure the header, info bars included.
+  // Desktop geometry is the dock window in CSS; these vars go unused.
   function fitChat() {
     if (!root) return;
     var head = document.querySelector(".headerbar");
@@ -681,14 +681,18 @@
           drawSides(); }).catch(function () {});
     });
   }
-  var minBtn = root && root.querySelector(".banner-back");
-  if (minBtn) minBtn.onclick = dockChat; // ←🔔 back = dock/park, like personal chat back to Babiloj; ✕ closes
+  var minBtn = root && root.querySelector(".banner-min");
+  if (minBtn) minBtn.onclick = dockChat; // ▁ dock/park in the bar; ✕ closes
   var closeBtn = root && root.querySelector(".banner-close");
   if (closeBtn) closeBtn.onclick = closeChat;
   // The bar redraws when personal/CoffeeBucks chats open, minimise or
   // close; opening one steps main aside (and openChat returns the favour).
   window.addEventListener("kafumu:chats-changed", drawSides);
-  window.addEventListener("kafumu:personal-open", function () { if (chatOpen) dockChat(); });
+  // Desktop: personal and main windows sit side by side in the dock
+  // row. Phone: one surface at a time, main parks in the bar.
+  window.addEventListener("kafumu:personal-open", function () {
+    if (chatOpen && !matchMedia("(min-width: 800px)").matches) dockChat();
+  });
   drawSides(); pollSides(); setInterval(function () { if (!document.hidden) pollSides(); }, 60000);
 
   // Main-page (and any page) elements toggle into chat: any
