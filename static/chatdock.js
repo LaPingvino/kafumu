@@ -247,7 +247,7 @@
       if (kind === "b:") { var gc = el("a", "dim small", "👥 " + (T.group_card || "Group")); gc.href = "/groups?g=" + encodeURIComponent(id) + "#g-" + encodeURIComponent(id); gc.dataset.page = "1"; head.appendChild(gc); }
       if (!asPage && kind !== "r:") { // ▁ minimises into the shared bottom bar
         var minB = el("button", "win-back", "▁"); minB.type = "button";
-        minB.title = "Minimize to the bottom bar"; minB.setAttribute("aria-label", minB.title);
+        minB.title = T.banner_minimize || "Minimize to the bottom bar"; minB.setAttribute("aria-label", minB.title);
         minB.onclick = function () { minimise(key); };
         head.appendChild(minB);
       }

@@ -138,7 +138,7 @@
 
   var lastLines = [], pending = []; // own lines, shown instantly until the stream confirms them
   function myNick() { var n = store("kafumu.nick") || ""; return /^[a-z0-9][a-z0-9_-]{1,23}$/.test(n) ? n : ""; }
-  function nick(l) { return l.author ? "@" + l.author : (l.nick || l.biz || "anon·" + (l.cell || "??????").slice(0, 4)); }
+  function nick(l) { return l.author ? "@" + l.author : (l.nick || l.biz || tr("banner_anon", "anon") + "·" + (l.cell || "??????").slice(0, 4)); }
   function when(l) {
     var d = new Date(l.at);
     return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
@@ -315,7 +315,7 @@
       if (cmd === "/join") return join(parts[1]);
       if (cmd === "/nick" || cmd === "/name") {
         var want = (parts[1] || "").toLowerCase().replace(/^@/, "");
-        if (!want) { sys(tr("banner_nick_is", "you are <{nick}> — /nick <name> changes it").replace("{nick}", myNick() || "anon")); return; }
+        if (!want) { sys(tr("banner_nick_is", "you are <{nick}> — /nick <name> changes it").replace("{nick}", myNick() || tr("banner_anon", "anon"))); return; }
         if (want === "off" || want === "anon") { store("kafumu.nick", ""); sys(tr("banner_nick_off", "back to anon")); return; }
         if (!/^[a-z0-9][a-z0-9_-]{1,23}$/.test(want)) { sys(tr("banner_nick_bad", "names are 2–24 letters, digits, - or _")); return; }
         store("kafumu.nick", want);
@@ -419,10 +419,10 @@
       menu.appendChild(el("div", "chan-row", "@" + (document.body.dataset.me || "")));
     } else {
       var nf = el("form", "chan-form");
-      var ni = el("input"); ni.value = myNick(); ni.placeholder = "anon";
+      var ni = el("input"); ni.value = myNick(); ni.placeholder = tr("banner_anon", "anon");
       ni.setAttribute("aria-label", tr("banner_menu_nick", "Your name here")); ni.maxLength = 24; ni.className = "chan-nick-input";
       var nb = el("button", "chan-go", "✓"); nb.type = "submit"; nb.title = tr("banner_menu_nick_save", "Use this name");
-      var anon = el("button", "chan-chip", "anon"); anon.type = "button";
+      var anon = el("button", "chan-chip", tr("banner_anon", "anon")); anon.type = "button";
       anon.onclick = function () { store("kafumu.nick", ""); drawNickBtn(); if (lastSt) drawTopic(lastSt); closeMenu(); };
       nf.appendChild(ni); nf.appendChild(nb); nf.appendChild(anon);
       nf.onsubmit = function (e) { e.preventDefault();
@@ -431,7 +431,7 @@
         else if (!/^[a-z0-9][a-z0-9_-]{1,23}$/.test(want)) { ni.value=""; ni.placeholder = tr("banner_nick_bad", "names are 2–24 letters, digits, - or _"); return; }
         else store("kafumu.nick", want);
         drawNickBtn(); drawChanLabels(); if (lastSt) drawTopic(lastSt); closeMenu();
-        sys(tr("banner_nick_now", "you are now <{nick}>").replace("{nick}", myNick() || "anon")); };
+        sys(tr("banner_nick_now", "you are now <{nick}>").replace("{nick}", myNick() || tr("banner_anon", "anon"))); };
       menu.appendChild(nf);
     }
     menu.appendChild(menuRow("#everywhere", tr("banner_menu_everywhere", "the whole conversation, no narrowing"),
@@ -513,7 +513,7 @@
   }
   function drawNickBtn() {
     if (chatNickBtn) chatNickBtn.textContent = "👤 " + (document.body.dataset.named === "1"
-      ? "@" + (document.body.dataset.me || "") : (myNick() || "anon")) + " ✎";
+      ? "@" + (document.body.dataset.me || "") : (myNick() || tr("banner_anon", "anon"))) + " ✎";
     drawChanLabels();
   }
   if (menuBtn) menuBtn.onclick = function (e) { e.stopPropagation(); toggleMenu(menu, menuBtn); };
@@ -628,7 +628,7 @@
     var main = el("button", "side-chip main" + (chatOpen || minimized ? " on" : "") + (minimized ? " docked" : ""),
       (minimized ? "▴ " : "💬 ") + chanName());
     main.type = "button";
-    main.title = minimized ? "Restore docked chat " + chanName() : "Chat " + chanName();
+    main.title = minimized ? tr("banner_restore", "Restore docked chat {chan}").replace("{chan}", chanName()) : tr("banner_chat_chan", "Chat {chan}").replace("{chan}", chanName());
     main.setAttribute("aria-label", main.title);
     main.onclick = function () { openChat(); }; // same room, as left
     sideBar.appendChild(main);
@@ -642,7 +642,7 @@
         x.seen = sideCounts[x.ch] || 0; saveSides(sides().map(function(y){ return y.ch===x.ch ? x : y; }));
         setChannel(x.ch); openChat(); drawSides();
       };
-      var xBtn = el("span", "side-x", "×"); xBtn.title = "Close side chat";
+      var xBtn = el("span", "side-x", "×"); xBtn.title = tr("banner_close_side", "Close side chat");
       xBtn.onclick = function (e) { e.stopPropagation();
         saveSides(sides().filter(function (y) { return y.ch !== x.ch; })); drawSides(); };
       chip.appendChild(xBtn);
@@ -658,15 +658,15 @@
         if (chatOpen) dockChat(); // main parks in the bar, not removed
         if (window.kafumuChat) kafumuChat.open(x.key);
       };
-      var xBtn = el("span", "side-x", "×"); xBtn.title = "Close chat";
+      var xBtn = el("span", "side-x", "×"); xBtn.title = tr("banner_close", "Close chat");
       xBtn.onclick = function (e) { e.stopPropagation();
         if (window.kafumuChat) kafumuChat.close(x.key);
         drawSides(); };
       chip.appendChild(xBtn);
       sideBar.appendChild(chip);
     });
-    var add = el("button", "side-chip add", "＋ side"); add.type = "button";
-    add.title = "Thread out a subject or place side chat";
+    var add = el("button", "side-chip add", tr("banner_add_side", "＋ side")); add.type = "button";
+    add.title = tr("banner_add_side_title", "Thread out a subject or place side chat");
     add.onclick = function (e) { e.stopPropagation(); openChat(); toggleMenu(chatMenu, chatChanBtn); };
     sideBar.appendChild(add);
   }

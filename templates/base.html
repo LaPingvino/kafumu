@@ -40,8 +40,8 @@
     {{if .Help}}<button type="button" id="help-again" class="about-link flat" hidden aria-label="{{ts .Lang "help.again"}}" title="{{ts .Lang "help.again"}}">?</button>{{end}}
     <a href="/about" class="about-link" title="{{ts .Lang "nav.about"}}"{{if eq .Tab "about"}} aria-current="page"{{end}}><svg width="16" height="16"><use href="#i-about"/></svg></a>
     <label class="theme-pick" title="{{ts .Lang "js.banner_theme"}}">🎨<select class="chat-theme-sel flat" aria-label="{{ts .Lang "js.banner_theme"}}">
-      <option value="sunny">☀️ Sunny</option><option value="white">🤍 White</option><option value="cheery">⚡ Cheery</option></select></label>
-    <button type="button" id="ticker-eye" class="about-link flat" aria-pressed="true" title="Hide the rolling line" aria-label="Hide the rolling line">👁</button>
+      <option value="sunny">☀️ {{t .Lang "js.banner_theme_sunny"}}</option><option value="white">🤍 {{t .Lang "js.banner_theme_white"}}</option><option value="cheery">⚡ {{t .Lang "js.banner_theme_cheery"}}</option></select></label>
+    <button type="button" id="ticker-eye" class="about-link flat" aria-pressed="true" title="{{ts .Lang "js.banner_ticker_off"}}" aria-label="{{ts .Lang "js.banner_ticker_off"}}">👁</button>
     <button type="button" id="ticker-toggle" class="about-link flat" aria-expanded="false" aria-label="{{ts .Lang "js.banner_toggle"}}" title="{{ts .Lang "js.banner_toggle"}}">💬</button>
     <select id="lang" class="flat" aria-label="{{ts .Lang "nav.language"}}" onchange="document.cookie='lang='+this.value+';path=/;max-age=31536000;samesite=lax';location.reload()">
       {{range .Langs}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}
@@ -49,7 +49,7 @@
     {{/* Rolling OLN ticker: same header colour, one line rolling by.
          Clicking it (or 💬) opens the full-screen chat; the channel
          pill opens the place/topic menu. */}}
-    <div id="ticker" aria-label="{{ts .Lang "js.banner_label"}}"><button type="button" class="ticker-chan" id="chan-menu-btn" aria-haspopup="true" aria-expanded="false" title="Pick a place or topic ▾">📍 #everywhere ▾</button><button type="button" class="ticker-line" title="Open chat" aria-label="Open chat"></button></div>
+    <div id="ticker" aria-label="{{ts .Lang "js.banner_label"}}"><button type="button" class="ticker-chan" id="chan-menu-btn" aria-haspopup="true" aria-expanded="false" title="{{ts .Lang "js.banner_pick"}} ▾">📍 #everywhere ▾</button><button type="button" class="ticker-line" title="{{ts .Lang "js.banner_open"}}" aria-label="{{ts .Lang "js.banner_open"}}"></button></div>
     <div id="chan-menu" hidden></div>
   </header>
   {{if .MovedTo}}<div id="moved-bar" class="install-bar" data-to="{{.MovedTo}}"><span class="text">{{t .Lang "moved.text"}}</span>
@@ -99,15 +99,15 @@
        this room, like back to Babiloj), title, card-like actions,
        bubbles, input + Send above the bottom tabs. One chat system
        for personal, group, main and side chats. */}}
-  <div class="banner-head win-head"><button type="button" class="banner-back win-back" title="Back — dock this chat" aria-label="Back, dock this chat">← 🔔</button><strong class="banner-title">#everywhere</strong>
-    <button type="button" class="banner-chan pill-sm" aria-haspopup="true" aria-expanded="false" title="Pick a place or topic">📍 ▾</button><button type="button" class="banner-nickbtn pill-sm" title="Your name here"></button>
+  <div class="banner-head win-head"><button type="button" class="banner-back win-back" title="{{ts .Lang "js.banner_back"}}" aria-label="{{ts .Lang "js.banner_back"}}">← 🔔</button><strong class="banner-title">#everywhere</strong>
+    <button type="button" class="banner-chan pill-sm" aria-haspopup="true" aria-expanded="false" title="{{ts .Lang "js.banner_pick"}}">📍 ▾</button><button type="button" class="banner-nickbtn pill-sm" title="{{ts .Lang "js.banner_menu_nick"}}"></button>
     <button type="button" class="banner-meet pill-sm suggested" title="{{ts .Lang "js.banner_meet"}}" aria-label="{{ts .Lang "js.banner_meet"}}">🎲 <span class="meet-label">{{t .Lang "js.banner_meet"}}</span></button>
-    <button type="button" class="banner-close pill-sm" title="Close chat" aria-label="Close chat">✕</button>
+    <button type="button" class="banner-close pill-sm" title="{{ts .Lang "js.banner_close"}}" aria-label="{{ts .Lang "js.banner_close"}}">✕</button>
 </div>
   <div class="banner-topic dim small"></div>
   <div class="banner-menu" hidden></div>
   <p class="banner-invite chat-note dim small">{{t .Lang "js.banner_invite"}}</p>
-  <div class="banner-log chat-log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+  <div class="banner-log chat-log" aria-live="polite" tabindex="0" aria-label="{{ts .Lang "js.banner_label"}}"></div>
   <form class="banner-form chat-form"><input maxlength="500" autocomplete="off" aria-label="{{ts .Lang "js.banner_label"}}"><button type="submit" class="pill-sm suggested">{{t .Lang "js.chat_send"}}</button></form>
 </section>
   <div id="side-bar" hidden></div>

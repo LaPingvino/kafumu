@@ -14,7 +14,7 @@ func TestAllLanguagesHaveAllKeys(t *testing.T) {
 		}
 		for _, k := range want {
 			// Placeholders must survive translation.
-			for _, ph := range []string{"{tag}", "{tags}", "{n}", "{name}", "{from}", "{to}"} {
+			for _, ph := range []string{"{tag}", "{tags}", "{n}", "{name}", "{from}", "{to}", "{chan}", "{dir}", "{scope}", "{nick}"} {
 				if strings.Contains(T(Fallback, k), ph) != strings.Contains(T(l.Code, k), ph) {
 					t.Errorf("%s %s: placeholder %s mismatch", l.Code, k, ph)
 				}
@@ -24,6 +24,26 @@ func TestAllLanguagesHaveAllKeys(t *testing.T) {
 	for _, c := range []string{"en", "pt", "eo", "nl"} {
 		if !Supported(c) {
 			t.Errorf("%s missing", c)
+		}
+	}
+}
+
+// The chat rework shipped its strings as English fallback in every
+// locale (Joop, 2026-12-15: "Translations missing..."). Pin it: no
+// js.banner_* string may equal the English one outside English —
+// a new chat string needs its translations in the same change.
+func TestBannerStringsTranslated(t *testing.T) {
+	for _, l := range Langs() {
+		if l.Code == Fallback {
+			continue
+		}
+		for _, k := range Keys(Fallback) {
+			if !strings.HasPrefix(k, "js.banner_") {
+				continue
+			}
+			if T(l.Code, k) == T(Fallback, k) {
+				t.Errorf("%s %s still English fallback: %q", l.Code, k, T(Fallback, k))
+			}
 		}
 	}
 }
