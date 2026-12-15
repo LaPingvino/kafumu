@@ -384,7 +384,10 @@ func RoomWatchID(room string) string {
 }
 
 // RoomWatches lists the room watch ids a public line wakes: every
-// subject it carries, its exact place cell, and its comment thread.
+// subject it carries, its exact place cell, its comment thread, and
+// "everywhere" — that last only reaches devices that explicitly
+// opted into the firehose (ticket #47); nobody registers it by
+// default, so it does not buzz unless asked.
 func RoomWatches(n *Note) []string {
 	if n == nil || n.Pair != "" {
 		return nil
@@ -409,6 +412,7 @@ func RoomWatches(n *Note) []string {
 	if n.Re != "" {
 		add("re:" + n.Re)
 	}
+	add("everywhere")
 	return out
 }
 

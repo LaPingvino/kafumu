@@ -231,9 +231,43 @@
   // the tab title counts unread, a browser notification shows when
   // permission is granted, and (pair.js labelled rooms + server room
   // watches) a push wakes the phone when Kafumu is closed. Opt-in
-  // via the 🔔 row in the picker; #everywhere never buzzes.
+  // via the 🔔 section in the picker (ticket #47: configurable —
+  // delivery mode, per-room on/off, #everywhere only when asked).
   var seenLineIds = null, awayUnread = 0, baseTitle = document.title;
   function notifyAwayOn() { return store("kafumu.notifyAway") === "1"; }
+  function notifyCfg() {
+    var c = {};
+    try { c = JSON.parse(store("kafumu.notifyConfig") || "{}") || {}; } catch (e) {}
+    return { mode: ["push", "silent", "title"].indexOf(c.mode) >= 0 ? c.mode : "push",
+      everywhere: !!c.everywhere, rooms: (c.rooms && typeof c.rooms === "object") ? c.rooms : {} };
+  }
+  function saveNotifyCfg(c) { store("kafumu.notifyConfig", JSON.stringify(c)); }
+  function normRoom(ch) {
+    if (ch === "") { var c = homeCell(); return c ? "geo:" + c : ""; }
+    return ch || "";
+  }
+  function roomNotifyOn(ch) {
+    var cfg = notifyCfg(), room = normRoom(ch);
+    if (room === "everywhere") return cfg.everywhere;
+    return !!room && cfg.rooms[room] !== false;
+  }
+  function notifyRoomList() {
+    var out = [], seen = {};
+    function add(ch, title) {
+      var room = normRoom(ch);
+      if (!room || room === "everywhere" || seen[room]) return;
+      seen[room] = 1;
+      var name = title || (room.indexOf("geo:") === 0 ? "#geo" + room.slice(4)
+        : room.indexOf("re:") === 0 ? "💬 " + tr("banner_comments", "comments") : room);
+      out.push({ ch: room, name: name });
+    }
+    add(channel, thread() ? chanName() : "");
+    (typeof sides === "function" ? sides() : []).forEach(function (x) {
+      add(x.ch, x.ch.indexOf("re:") === 0 && x.title ? "💬 " + x.title.slice(0, 22) : "");
+    });
+    add("");
+    return out.slice(0, 8);
+  }
   function clearAway() {
     awayUnread = 0;
     if (document.title !== baseTitle) document.title = baseTitle;
@@ -248,15 +282,17 @@
     if (seenLineIds === null) { seenLineIds = ids; return; } // baseline: history is not news
     var fresh = (lines || []).filter(function (l) { return seenLineIds.indexOf(l.id) < 0 && !ownLine(l); });
     seenLineIds = ids;
-    if (!fresh.length || channel === "everywhere") return;
+    if (!fresh.length || !roomNotifyOn(channel)) return;
     if (!document.hidden && document.hasFocus()) return; // you are looking at it
     awayUnread += fresh.length;
     document.title = "(" + awayUnread + ") " + baseTitle;
-    if (!notifyAwayOn() || !("Notification" in window) || Notification.permission !== "granted") return;
+    var cfg = notifyCfg();
+    if (!notifyAwayOn() || cfg.mode === "title" || !("Notification" in window) || Notification.permission !== "granted") return;
     var l = fresh[fresh.length - 1];
     var body = "<" + nick(l) + "> " + String(l.text || "").split("\n")[0];
     var url = subject() ? "/room/" + subject() : channel.indexOf("geo:") === 0 ? "/room/geo" + channel.slice(4) : "/#chat";
-    var opts = { body: body, tag: "kafumu-room-" + channel, renotify: true, icon: "/static/icon.svg", data: { url: url } };
+    var opts = { body: body, tag: "kafumu-room-" + channel, renotify: cfg.mode !== "silent",
+      silent: cfg.mode === "silent", icon: "/static/icon.svg", data: { url: url } };
     if (navigator.serviceWorker && navigator.serviceWorker.ready)
       navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Kafumu " + chanName(), opts); }).catch(function () {});
     else try { new Notification("Kafumu " + chanName(), opts); } catch (e) {}
@@ -281,6 +317,11 @@
     if (notifyAwayOn()) {
       store("kafumu.notifyAway", "0"); refreshNotify(false);
       sys(tr("banner_notify_off", "away notifications off"));
+      return;
+    }
+    if (notifyCfg().mode === "title") {
+      store("kafumu.notifyAway", "1"); refreshNotify(false);
+      sys(tr("banner_notify_on", "🔔 away notifications on for your rooms"));
       return;
     }
     if (!("Notification" in window)) { sys(tr("banner_notify_denied", "notifications are blocked in your browser settings")); return; }
@@ -702,11 +743,60 @@
     trow.appendChild(el("span", "chan-row-label", tickerOn ? "💬 " + tr("banner_ticker_off", "hide the rolling line") : "💬 " + tr("banner_ticker_on", "show the rolling line")));
     trow.onclick = function () { closeMenu(); setTicker(!tickerOn); };
     menu.appendChild(trow);
-    var nrow = el("button", "chan-row" + (notifyAwayOn() ? " on" : "")); nrow.type = "button";
+    // Notifications, configurable (ticket #47): master opt-in, how
+    // they arrive, which rooms may buzz, #everywhere only on request.
+    menu.appendChild(el("div", "chan-head", tr("banner_notify_head", "Notifications")));
+    var nrow = el("button", "chan-row notify-master" + (notifyAwayOn() ? " on" : "")); nrow.type = "button";
+    nrow.setAttribute("aria-pressed", notifyAwayOn() ? "true" : "false");
     nrow.appendChild(el("span", "chan-row-label", (notifyAwayOn() ? "🔔 " : "🔕 ") + tr("banner_notify", "notify me while away")));
     nrow.appendChild(el("span", "chan-row-sub", tr("banner_notify_sub", "your joined and side rooms, not #everywhere")));
-    nrow.onclick = function () { closeMenu(); toggleNotify(); openChat(); };
+    nrow.onclick = function () { toggleNotify(); setTimeout(function () { if (menuOpen) drawMenu(menu); }, 350); };
     menu.appendChild(nrow);
+    if (notifyAwayOn()) {
+      var cfg = notifyCfg();
+      var modes = el("div", "chan-chips notify-modes");
+      [["push", "🔔 "], ["silent", "🔇 "], ["title", "(n) "]].forEach(function (m) {
+        var b = el("button", "chan-chip" + (cfg.mode === m[0] ? " on" : ""),
+          m[1] + tr("banner_notify_mode_" + m[0], m[0])); b.type = "button"; b.dataset.notifyMode = m[0];
+        b.setAttribute("aria-pressed", cfg.mode === m[0] ? "true" : "false");
+        b.onclick = function (e) { e.stopPropagation();
+          var c = notifyCfg(); c.mode = m[0]; saveNotifyCfg(c);
+          if (m[0] !== "title" && "Notification" in window && Notification.permission === "default")
+            Notification.requestPermission().catch(function () {});
+          refreshNotify(m[0] !== "title"); drawMenu(menu);
+        };
+        modes.appendChild(b);
+      });
+      menu.appendChild(modes);
+      var erow = el("button", "chan-row notify-everywhere" + (cfg.everywhere ? " on" : "")); erow.type = "button";
+      erow.setAttribute("aria-pressed", cfg.everywhere ? "true" : "false");
+      erow.appendChild(el("span", "chan-row-label", (cfg.everywhere ? "🔔 " : "🔕 ") +
+        tr("banner_notify_everywhere", "also #everywhere")));
+      erow.appendChild(el("span", "chan-row-sub",
+        tr("banner_notify_everywhere_sub", "the whole conversation — can be busy")));
+      erow.onclick = function (e) { e.stopPropagation();
+        var c = notifyCfg(); c.everywhere = !c.everywhere; saveNotifyCfg(c);
+        refreshNotify(c.mode !== "title"); drawMenu(menu);
+      };
+      menu.appendChild(erow);
+      var rooms = notifyRoomList();
+      if (rooms.length) {
+        menu.appendChild(el("div", "chan-head", tr("banner_notify_rooms", "Rooms")));
+        var rchips = el("div", "chan-chips notify-rooms");
+        rooms.forEach(function (r) {
+          var on = roomNotifyOn(r.ch);
+          var b = el("button", "chan-chip" + (on ? " on" : ""), (on ? "🔔 " : "🔕 ") + r.name);
+          b.type = "button"; b.dataset.notifyRoom = r.ch;
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+          b.onclick = function (e) { e.stopPropagation();
+            var c = notifyCfg(); c.rooms[r.ch] = !roomNotifyOn(r.ch); saveNotifyCfg(c);
+            refreshNotify(c.mode !== "title"); drawMenu(menu);
+          };
+          rchips.appendChild(b);
+        });
+        menu.appendChild(rchips);
+      }
+    }
   }
   function toggleMenu(btn, focusNick) {
     var wasOpen = menuOpen;

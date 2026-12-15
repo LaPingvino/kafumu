@@ -382,3 +382,37 @@ func TestAwayNotifyAndThemePickerTicket45_46(t *testing.T) {
 		}
 	}
 }
+
+// Ticket #47: notifications configurable — delivery mode
+// (push/silent/title-only), per-room on/off, #everywhere opt-in.
+// Config lives on the device (kafumu.notifyConfig); pair.js must
+// honour it when registering room push watches.
+func TestNotifyConfigurableTicket47(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	banner := read("../../static/banner.js")
+	for _, want := range []string{
+		"kafumu.notifyConfig", "notifyCfg", "roomNotifyOn", "notifyRoomList",
+		"banner_notify_head", "banner_notify_mode_", "banner_notify_everywhere",
+		"banner_notify_rooms", "dataset.notifyMode", "dataset.notifyRoom",
+		`cfg.mode === "title"`, `cfg.mode === "silent"`,
+	} {
+		if !strings.Contains(banner, want) {
+			t.Errorf("banner.js missing %q", want)
+		}
+	}
+	pair := read("../../static/pair.js")
+	for _, want := range []string{
+		"kafumu.notifyConfig", `cfg.mode !== "title"`, `cfg.mode === "silent"`,
+		"cfg.everywhere", "muted[ch] === false", "silent: !!l.silent",
+	} {
+		if !strings.Contains(pair, want) {
+			t.Errorf("pair.js missing %q", want)
+		}
+	}
+}

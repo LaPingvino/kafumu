@@ -801,7 +801,7 @@
       function short(x) { x = String(x || "").replace(/\s+/g, " ").trim(); return x.length > 60 ? x.slice(0, 59) + "…" : x; }
       return Promise.all([store.contacts(), store.get("invite"), store.get("invite:badge"), store.get("publicInbox"), store.get("replyKeys"), threads(), store.get("groupKeys"), store.get("groupNames")]).then(function (r) {
         var out = [];
-        function add(p, body, url) { out.push(Promise.resolve(p).then(function (id) { return id ? { id: id, body: body, url: url } : null; })); }
+        function add(p, body, url, silent) { out.push(Promise.resolve(p).then(function (id) { return id ? { id: id, body: body, url: url, silent: !!silent } : null; })); }
         r[0].forEach(function (c) {
           var name = (c.alias || "").trim() || (c.card && c.card.name) || tr("inbox_anonymous", "Someone");
           add(boxOf(unb64(c.key), c.role), tr("push_signal", "☕ {name} sent you something", { name: name }), "/contacts#c-" + encodeURIComponent(c.id));
@@ -827,27 +827,36 @@
           if (me) add(hmacHex(unb64(gk[g]), "swap:" + me).then(function (h) { return "p" + h.slice(0, 32); }),
             tr("push_swap", "🤝 Someone in {group} would like to swap cards", { group: gn[g] || g }), "/chat?k=b:" + encodeURIComponent(g));
         });
-        // Public rooms (ticket #45): only when away notifications are
-        // on. The joined channel + side chats, hashed the way the
-        // server hashes them (oln.RoomWatchID) — the push store sees
-        // ids, and the label (room name + where to open) stays here.
-        // #everywhere is excluded: the firehose must not buzz.
+        // Public rooms (tickets #45/#47): only when away notifications
+        // are on, and only as configured on this device
+        // (kafumu.notifyConfig): delivery mode (title-only registers
+        // no room watches at all, silent labels them silent),
+        // per-room off switches, and #everywhere only when explicitly
+        // opted in — the firehose must not buzz by default. Rooms are
+        // hashed the way the server hashes them (oln.RoomWatchID);
+        // the label (room name + where to open) stays here.
         try {
           if (typeof localStorage !== "undefined" && localStorage.getItem("kafumu.notifyAway") === "1") {
-            var rooms = [], seenRoom = {};
-            function addRoom(ch) {
-              if (!ch || ch === "everywhere") return;
-              if (ch === "") { var c = localStorage.getItem("kafumu.lastCell") || ""; if (/^[0-9a-z]{6}$/.test(c)) ch = "geo:" + c; else return; }
-              if (seenRoom[ch]) return; seenRoom[ch] = 1; rooms.push(ch);
+            var cfg = {};
+            try { cfg = JSON.parse(localStorage.getItem("kafumu.notifyConfig") || "{}") || {}; } catch (e2) {}
+            if (cfg.mode !== "title") {
+              var rooms = [], seenRoom = {}, muted = cfg.rooms || {};
+              function addRoom(ch) {
+                if (ch == null) return;
+                if (ch === "") { var c = localStorage.getItem("kafumu.lastCell") || ""; if (/^[0-9a-z]{6}$/.test(c)) ch = "geo:" + c; else return; }
+                if (ch === "everywhere" ? !cfg.everywhere : muted[ch] === false) return;
+                if (seenRoom[ch]) return; seenRoom[ch] = 1; rooms.push(ch);
+              }
+              addRoom(localStorage.getItem("kafumu.bannerChannel") || "");
+              JSON.parse(localStorage.getItem("kafumu.sideChats") || "[]").forEach(function (x) { if (x && Date.now() - x.at < 86400000) addRoom(x.ch); });
+              if (cfg.everywhere) addRoom("everywhere");
+              rooms.slice(0, 8).forEach(function (ch) {
+                var name = ch === "everywhere" ? "#everywhere" : ch.indexOf("geo:") === 0 ? "#geo" + ch.slice(4) : ch.indexOf("re:") === 0 ? "💬" : ch;
+                var url = ch === "everywhere" ? "/room/everywhere" : ch.charAt(0) === "#" ? "/room/" + ch.slice(1) : ch.indexOf("geo:") === 0 ? "/room/geo" + ch.slice(4) : "/#chat";
+                add(subtle.digest("SHA-256", enc.encode("kafumu room v1|" + ch)).then(function (h) { return "r" + hex(new Uint8Array(h)).slice(0, 32); }),
+                  tr("push_room", "💬 New line in {chan}", { chan: name }), url, cfg.mode === "silent");
+              });
             }
-            addRoom(localStorage.getItem("kafumu.bannerChannel") || "");
-            JSON.parse(localStorage.getItem("kafumu.sideChats") || "[]").forEach(function (x) { if (x && Date.now() - x.at < 86400000) addRoom(x.ch); });
-            rooms.slice(0, 7).forEach(function (ch) {
-              var name = ch.indexOf("geo:") === 0 ? "#geo" + ch.slice(4) : ch.indexOf("re:") === 0 ? "💬" : ch;
-              var url = ch.charAt(0) === "#" ? "/room/" + ch.slice(1) : ch.indexOf("geo:") === 0 ? "/room/geo" + ch.slice(4) : "/#chat";
-              add(subtle.digest("SHA-256", enc.encode("kafumu room v1|" + ch)).then(function (h) { return "r" + hex(new Uint8Array(h)).slice(0, 32); }),
-                tr("push_room", "💬 New line in {chan}", { chan: name }), url);
-            });
           }
         } catch (e) {}
         return Promise.all(out).then(function (ls) { return ls.filter(Boolean).slice(0, 300); });
@@ -868,7 +877,7 @@
           var tx = d.transaction("kv", "readwrite"), kv = tx.objectStore("kv"), get = kv.get("pushLabels");
           get.onsuccess = function () {
             var m = get.result || {}, now = Date.now();
-            ls.forEach(function (l) { m[l.id] = { body: l.body, url: l.url, at: now }; });
+            ls.forEach(function (l) { m[l.id] = { body: l.body, url: l.url, silent: !!l.silent, at: now }; });
             Object.keys(m).forEach(function (k) { if (now - (m[k].at || 0) > 60 * 864e5) delete m[k]; }); // forget after two months unseen
             kv.put(m, "pushLabels");
           };

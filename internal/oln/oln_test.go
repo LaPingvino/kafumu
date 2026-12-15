@@ -739,8 +739,9 @@ func TestKeepSource(t *testing.T) {
 	}
 }
 
-// Ticket #45: a public line wakes away watchers of its rooms —
-// subject, exact place, comment thread — never #everywhere itself.
+// Tickets #45/#47: a public line wakes away watchers of its rooms —
+// subject, exact place, comment thread — plus the explicit
+// #everywhere watch, which only opted-in devices register.
 func TestOnRoom(t *testing.T) {
 	s := NewService(NewMemoryStore())
 	var woke []string
@@ -751,13 +752,13 @@ func TestOnRoom(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("post: %d %s", w.Code, w.Body)
 	}
-	want := map[string]bool{RoomWatchID("#esperanto"): true, RoomWatchID("geo:8ccgmw"): true}
+	want := map[string]bool{RoomWatchID("#esperanto"): true, RoomWatchID("geo:8ccgmw"): true, RoomWatchID("everywhere"): true}
 	if len(woke) != len(want) {
 		t.Fatalf("woke = %v", woke)
 	}
 	for _, id := range woke {
 		if !want[id] {
-			t.Fatalf("unexpected watch %q (everywhere must not buzz)", id)
+			t.Fatalf("unexpected watch %q", id)
 		}
 	}
 	if RoomWatchID("#esperanto") == RoomWatchID("#coffee") {

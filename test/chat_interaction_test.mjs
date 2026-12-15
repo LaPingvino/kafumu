@@ -52,6 +52,28 @@ try {
   check("menu nick form", await ev("!!document.querySelector('#chan-menu .chan-nick-input')"));
   check("menu away-notify toggle (ticket #45)", await ev(
     "[...document.querySelectorAll('#chan-menu .chan-row')].some(r=>r.textContent.includes('🔕')||r.textContent.includes('🔔'))"));
+  // Ticket #47: notifications configurable — modes, per-room, everywhere.
+  await ev("localStorage.setItem('kafumu.notifyAway','1');document.querySelector('#chan-menu-btn').click()");
+  await sleep(200);
+  await ev("document.querySelector('#chan-menu-btn').click()");
+  await sleep(300);
+  check("notify config modes", await ev(
+    "document.querySelectorAll('#chan-menu .notify-modes button').length===3"));
+  check("notify config everywhere+rooms", await ev(
+    "!!document.querySelector('#chan-menu .notify-everywhere') && document.querySelectorAll('#chan-menu .notify-rooms button').length>=1"));
+  await ev("document.querySelector('#chan-menu .notify-modes button[data-notify-mode=silent]').click()");
+  await sleep(200);
+  check("notify mode silent stored", await ev(
+    "JSON.parse(localStorage.getItem('kafumu.notifyConfig')).mode==='silent'"));
+  await ev("document.querySelector('#chan-menu .notify-everywhere').click()");
+  await sleep(200);
+  check("notify everywhere opt-in stored", await ev(
+    "JSON.parse(localStorage.getItem('kafumu.notifyConfig')).everywhere===true"));
+  await ev("document.querySelector('#chan-menu .notify-rooms button').click()");
+  await sleep(200);
+  check("notify room muted stored", await ev(
+    "Object.values(JSON.parse(localStorage.getItem('kafumu.notifyConfig')).rooms).includes(false)"));
+  await ev("localStorage.removeItem('kafumu.notifyConfig');localStorage.removeItem('kafumu.notifyAway')");
   // Ticket #44: one picker, fills the phone screen and scrolls.
   const pm = await ev(`(()=>{const m=document.querySelector('#chan-menu');
     const r=m.getBoundingClientRect();
