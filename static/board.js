@@ -34,7 +34,7 @@
   // post: {kind: offer|request|note|reply|here|swap, text, price (micro), by, re, connect, to}
   function post(keyB64, p, mine, label) {
     var obj = { kind: p.kind || "note", text: String(p.text || "").slice(0, 500), price: p.price || 0, by: p.by || "", re: p.re || "", connect: p.connect || "", to: p.to || "", at: new Date().toISOString() };
-    return Promise.all([tag(keyB64, label), seal(keyB64, obj)]).then(function (r) { return mine(r[1], "#" + r[0], 4); }).then(function (n) { obj.id = n && n.id; return obj; });
+    return Promise.all([tag(keyB64, label), seal(keyB64, obj)]).then(function (r) { return mine(r[1], "#p:" + r[0].slice(1), 4); }).then(function (n) { obj.id = n && n.id; return obj; });
   }
   // read: the posts still there, opened; ones that don't open (another key,
   // garbage) are skipped. Newest first.

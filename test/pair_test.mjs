@@ -155,8 +155,8 @@ if (fail) process.exit(1);
   const P = device("Poster"), Q = device("Answerer");
   const text = "Anyone up for a run along the river at 7? " + Date.now();
   const kw = await P.pair.replyKey(text, 36e5);
-  check(/^#rka[0-9a-f]{33} #rkb[0-9a-f]{33}$/.test(kw), "reply key keywords " + kw);
-  const note = await mineOLN(text, "#geo6fg222 " + kw, 4);
+  check(/^#rka:[0-9a-f]{33} #rkb:[0-9a-f]{33}$/.test(kw), "reply key keywords " + kw);
+  const note = await mineOLN(text, "#geo:6fg222 " + kw, 4);
   check(Q.pair.replyKeyOf(note.tags) !== null, "the post carries its reply key");
   const t = await Q.pair.answer(note, "Yes! Meet at the bridge? 🙂", mineOLN);
   check(t.answer && t.role === 1, "answerer keeps a thread");
@@ -170,7 +170,7 @@ if (fail) process.exit(1);
   check(qt.messages.some((m) => !m.me && m.text === "See you there."), "reply on the same thread");
   check((await P.store.contacts()).length === 0 && (await Q.store.contacts()).length === 0, "answers are not contacts");
   let refused = false;
-  try { await Q.pair.answer({ id: "x", text: "no key", tags: ["geo6fg222"] }, "hi", mineOLN); } catch { refused = true; }
+  try { await Q.pair.answer({ id: "x", text: "no key", tags: ["geo:6fg222"] }, "hi", mineOLN); } catch { refused = true; }
   check(refused, "a post without a reply key takes no private answers");
 }
 

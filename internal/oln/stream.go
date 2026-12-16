@@ -57,7 +57,7 @@ type StreamLine struct {
 	Cell   string `json:"cell"`
 	Author string `json:"author,omitempty"`
 	// Nick is the display name an anonymous line claimed with a
-	// #nick<name> tag (IRC manners: unclaimed, changeable any time;
+	// #nick:<name> tag (IRC manners: unclaimed, changeable any time;
 	// a signed-in author's @name always wins over it).
 	Nick    string    `json:"nick,omitempty"`
 	Biz     string    `json:"biz,omitempty"`
@@ -225,8 +225,8 @@ func (s *Service) StreamSubject(ctx context.Context, cell, subject string, limit
 func streamLine(n *Note, ring int) StreamLine {
 	nick := ""
 	for _, t := range n.Tags {
-		if strings.HasPrefix(t, "nick") && validNick(t[4:]) {
-			nick = t[4:]
+		if name, ok := strings.CutPrefix(t, "nick:"); ok && validNick(name) {
+			nick = name
 		}
 	}
 	return StreamLine{

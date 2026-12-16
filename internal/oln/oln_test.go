@@ -46,7 +46,7 @@ func TestPostAndRank(t *testing.T) {
 	s := NewService(NewMemoryStore())
 	s.Now = func() time.Time { return now }
 
-	raw := mine(BaseBits, now, "Kafo ĉe Pavilono 2?", "#geo8ccgqw #langepo #WebSummit")
+	raw := mine(BaseBits, now, "Kafo ĉe Pavilono 2?", "#geo8ccgqw #lang:epo #WebSummit")
 	n, err := s.Post(ctx, raw)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestPostAndRank(t *testing.T) {
 	}{
 		{"nonsense", ErrFormat},
 		{mine(BaseBits, now.Add(-20*time.Minute), "old", "#geo8ccgqw"), ErrClock},
-		{mine(BaseBits, now, "where?", "#langeng"), ErrPlace}, // no place, no subject, no #re
+		{mine(BaseBits, now, "where?", "#lang:eng"), ErrPlace}, // no place, no subject, no #re
 		{func() string { // too little work: find a hash with exactly 0 leading zero bits
 			for i := 0; ; i++ {
 				r := fmt.Sprintf("v2;%d;%s;%s;#geo8ccgqw", i, now.Format("20060102150405"), base64.URLEncoding.EncodeToString([]byte("x")))
@@ -117,7 +117,7 @@ func TestHandlePost(t *testing.T) {
 		raw  string
 		code int
 	}{
-		{mine(BaseBits, now, "Olá Barreiro", "#geo8ccgmw #langpor"), 200},
+		{mine(BaseBits, now, "Olá Barreiro", "#geo8ccgmw #lang:por"), 200},
 		{"garbage", 400},
 	} {
 		w := httptest.NewRecorder()
@@ -151,7 +151,7 @@ func TestExport(t *testing.T) {
 func TestAsks(t *testing.T) {
 	s := NewService(NewMemoryStore())
 	now := time.Now().UTC()
-	q, err := s.Post(context.Background(), mine(BaseBits, now, "Anyone into Go here?", "#geo8ccgmw #ask #opensource #langeng"))
+	q, err := s.Post(context.Background(), mine(BaseBits, now, "Anyone into Go here?", "#geo8ccgmw #ask #opensource #lang:eng"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestPairMessages(t *testing.T) {
 	if len(got) != 1 || got[0].ID != n.ID {
 		t.Fatalf("for pair = %+v", got)
 	}
-	if _, err := s.Post(context.Background(), mine(BaseBits, now, "no place", "#langeng")); err != ErrPlace { // "#coffee" alone would be a general line (78a)
+	if _, err := s.Post(context.Background(), mine(BaseBits, now, "no place", "#lang:eng")); err != ErrPlace { // "#coffee" alone would be a general line (78a)
 		t.Fatalf("placeless public note = %v", err)
 	}
 }
@@ -463,7 +463,7 @@ func TestReactionWithoutPlace(t *testing.T) {
 	if got, _ := s.InCells(ctx, []string{"8ccgmw"}); len(got) != 1 {
 		t.Fatalf("the area's list has %d, want just the post", len(got))
 	}
-	if _, err := s.Post(ctx, mine(BaseBits, now, "no place, no subject", "#langepo")); err != ErrPlace {
+	if _, err := s.Post(ctx, mine(BaseBits, now, "no place, no subject", "#lang:epo")); err != ErrPlace {
 		t.Fatalf("no place, only a language: %v", err)
 	}
 	w := httptest.NewRecorder()
@@ -478,7 +478,7 @@ func TestReactionWithoutPlace(t *testing.T) {
 func TestGeneral(t *testing.T) {
 	s := NewService(NewMemoryStore())
 	ctx, now := context.Background(), time.Now().UTC()
-	g, err := s.Post(ctx, mine(BaseBits, now, "Online kafumado ĉi-vespere", "#esperanto #langepo"))
+	g, err := s.Post(ctx, mine(BaseBits, now, "Online kafumado ĉi-vespere", "#esperanto #lang:epo"))
 	if err != nil || g.Cell != Everywhere || !slices.Equal(g.Subj, []string{"esperanto"}) {
 		t.Fatalf("general = %+v, %v", g, err)
 	}

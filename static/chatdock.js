@@ -119,7 +119,7 @@
           return;
         }
         var b = el("div", "bubble" + (n.mine ? " me" : ""), "");
-        var nk = ""; (n.tags||[]).forEach(function(t){ if (t.indexOf("nick")===0) nk=t.slice(4); });
+        var nk = ""; (n.tags||[]).forEach(function(t){ if (t.indexOf("nick:")===0) nk=t.slice(5); });
         if (n.author || nk) b.appendChild(el("div", "dim small", n.author ? "@" + n.author : "<" + nk + ">"));
         b.appendChild(document.createTextNode(text));
         b.title = new Date(n.at).toLocaleString(window.KAFUMU_LOCALE);
@@ -144,8 +144,8 @@
       if (!text) return;
       sendBtn.disabled = input.disabled = true; st.textContent = "…";
       var asMe = localStorage.getItem("kafumu.postAsMe") !== "0";
-      window.kafumuOLN.post(text, "#re" + rid + (function(){ try{ var c=localStorage.getItem("kafumu.lastCell")||"", n=localStorage.getItem("kafumu.nick")||"";
-        return (/^[0-9a-z]{6}$/.test(c) ? " #geo"+c : "") + (/^[a-z0-9][a-z0-9_-]{1,23}$/.test(n) ? " #nick"+n : ""); }catch(e){ return ""; } })(), 4, function (n) { st.textContent = (T.oln_working || "{n}").replace("{n}", n); }, 0, asMe).then(function (n) {
+      window.kafumuOLN.post(text, "#re:" + rid + (function(){ try{ var c=localStorage.getItem("kafumu.lastCell")||"", n=localStorage.getItem("kafumu.nick")||"";
+        return (/^[0-9a-z]{6}$/.test(c) ? " #geo:"+c : "") + (/^[a-z0-9][a-z0-9_-]{1,23}$/.test(n) ? " #nick:"+n : ""); }catch(e){ return ""; } })(), 4, function (n) { st.textContent = (T.oln_working || "{n}").replace("{n}", n); }, 0, asMe).then(function (n) {
         n.mine = true; mine.push(n); input.value = ""; st.textContent = ""; return load();
       }, function () { st.textContent = T.oln_failed || "!"; }).then(function () { sendBtn.disabled = input.disabled = false; input.focus(); });
     };

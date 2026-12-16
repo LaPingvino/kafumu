@@ -80,7 +80,7 @@ func peerOrigin(s string) string {
 func cleanCells(s string) []string {
 	var out []string
 	for _, f := range strings.Fields(strings.ToLower(strings.ReplaceAll(s, ",", " "))) {
-		f = strings.TrimPrefix(strings.TrimPrefix(f, "#"), "geo")
+		f = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(f, "#"), "geo"), ":")
 		if geo.Valid(f) && !slices.Contains(out, f) && len(out) < 20 {
 			out = append(out, f)
 		}

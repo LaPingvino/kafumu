@@ -17,7 +17,7 @@ for (const [la, lo, want] of cases) {
 }
 const r = rings("9f469w", 2);
 if (r.length !== 25 || r[0][0] !== "9f469w" || r.filter(p => p[1] === 1).length !== 8) { console.error("rings", r); fail++; }
-for (const [s, want] of [["#geo9F469V", "9f469v"], ["9F469VXJ+2C", "9f469v"], ["52.3731, 4.8926", "9f469v"], ["nonsense", null]]) {
+for (const [s, want] of [["#geo9F469V", "9f469v"], ["#geo:9F469V", "9f469v"], ["9F469VXJ+2C", "9f469v"], ["52.3731, 4.8926", "9f469v"], ["nonsense", null]]) {
   if (parsePlace(s) !== want) { console.error(`parsePlace(${s}) = ${parsePlace(s)}`); fail++; }
 }
 if (fail) process.exit(1);

@@ -327,7 +327,7 @@
       (tags || []).slice(0, max).forEach(function (t) {
         t = String(t || "").toLowerCase().replace(/^#/, "");
         if (!t || t.length > 30 || /^\d+$/.test(t) || places[t] ||
-            /^(geo|lang[a-z]{3}$|re[0-9a-f]{10}$|ask$|coffee$)/.test(t)) return;
+            /^(geo:.*|lang:.*|nick:.*|re:.*|wd:.*|rk[ab]:.*|geo[0-9a-z]{6}$|re[0-9a-f]{10}$|ask$|coffee$)/.test(t)) return;
         counts[t] = (counts[t] || 0) + weight;
       });
     }
@@ -364,7 +364,7 @@
   }
   // langTagsFor: every hashtag that means language code (lang:epo → #langepo, #esperanto…).
   function langTagsFor(code) {
-    var me = window.KAFUMU_ME || {}, out = { ["lang" + code]: true };
+    var me = window.KAFUMU_ME || {}, out = { ["lang:" + code]: true, ["lang" + code]: true };
     Object.keys(me.langTags || {}).forEach(function (t) { if ((me.langTags[t].codes || []).indexOf(code) >= 0) out[t] = true; });
     return out;
   }
@@ -466,8 +466,8 @@
   function olnKeywords() {
     var me = window.KAFUMU_ME || {}, f = $("oln-form");
     var code = (f && f.lang.value) || (me.from1 || {})[document.documentElement.lang];
-    var ks = ["#geo" + currentCell];
-    if (code) ks.push("#lang" + code);
+    var ks = ["#geo:" + currentCell];
+    if (code) ks.push("#lang:" + code);
     ((f && f.tags.value) || "").split(/[,\s]+/).forEach(function (t) {
       t = t.trim().toLowerCase().replace(/^#/, "").replace(/[^\p{L}\p{N}_]/gu, "");
       if (t && ks.length < 10) ks.push("#" + t);
@@ -569,16 +569,16 @@
     f.querySelector("button[type=submit]").disabled = true;
     var t0 = Date.now(), keywords = olnKeywords(), ready = Promise.resolve();
     // A reply carries "#re" (and its language) only: no place, no other tags (78a).
-    if (composeMode.re) keywords = keywords.split(" ").filter(function (k) { return /^#lang/.test(k); }).concat(["#re" + composeMode.re.slice(0, 10)]).join(" ");
+    if (composeMode.re) keywords = keywords.split(" ").filter(function (k) { return /^#lang:[a-z]{3}$/.test(k); }).concat(["#re:" + composeMode.re.slice(0, 10)]).join(" ");
     var shared = !composeMode.re && urlIn(text);
-    if (shared) keywords += " #re" + reID("link", shared) + (siteTag(shared) ? " #" + siteTag(shared) : ""); // sharing a link: a reaction to it (79a), and its site (79c)
+    if (shared) keywords += " #re:" + reID("link", shared) + (siteTag(shared) ? " #" + siteTag(shared) : ""); // sharing a link: a reaction to it (79a), and its site (79c)
     if (composeMode.re && composeMode.carry) { // carried home (78c): your area too, and what it's about
-      keywords = "#geo" + composeMode.carry.cell + " " + keywords;
+      keywords = "#geo:" + composeMode.carry.cell + " " + keywords;
       text = carryText(text, composeMode.carry.about, composeMode.carry.link);
     }
     // "Everyone into #tag": no place, a general line about its subjects (78a/b).
     var everywhere = !composeMode.re && f.everywhere && f.everywhere.checked && subjectsTyped().length;
-    if (everywhere) keywords = keywords.split(" ").filter(function (k) { return !/^#geo/.test(k); }).join(" ");
+    if (everywhere) keywords = keywords.split(" ").filter(function (k) { return !/^#geo:/.test(k); }).join(" ");
     if (composeMode.ask) {
       keywords += " #ask";
       // A question carries a connect code, so answers can also come privately.
@@ -717,8 +717,8 @@
       var addTo = function (cell, btn) {
         btn.disabled = true;
         fetch("/api/oln/required?cell=" + cell).then(function (r) { return r.json(); }).then(function (j) {
-          var lt = (n.tags || []).filter(function (t) { return /^lang/.test(t); })[0]; // the source's language goes along
-          return window.kafumuOLN.post(n.text, "#geo" + cell + " #feed" + (lt ? " #" + lt : ""), (j.bits || 4) + 8, function (t) { btn.textContent = tr("oln_working", { n: t }); }, 0, true);
+          var lt = (n.tags || []).filter(function (t) { return /^lang:?[a-z]{3}$/.test(t); })[0]; // the source's language goes along
+          return window.kafumuOLN.post(n.text, "#geo:" + cell + " #feed" + (lt ? " #lang:" + lt.replace(/^lang:?/, "") : ""), (j.bits || 4) + 8, function (t) { btn.textContent = tr("oln_working", { n: t }); }, 0, true);
         }).then(function (m) {
           btn.textContent = "✓ #geo" + cell;
           if (m && m.id) fetch("/api/oln/source/pull?id=" + m.id, { method: "POST", credentials: "omit" }).catch(function () {});
@@ -870,7 +870,7 @@
     var f = this, url = f.url.value.trim(), name = f.name.value.trim().replace(/\s+/g, " "), st = $("source-status"), go = f.querySelector("button[type=submit]");
     if (!/^https?:\/\/\S+$/.test(url) || !currentCell || !window.kafumuOLN) return;
     go.disabled = true;
-    var text = "📰 " + (name ? name + " " : "") + url, kw = "#geo" + currentCell + " #feed", extra = parseInt(f.extra.value, 10) || 0;
+    var text = "📰 " + (name ? name + " " : "") + url, kw = "#geo:" + currentCell + " #feed", extra = parseInt(f.extra.value, 10) || 0;
     window.kafumuOLN.post(text, kw, requiredBits + extra, function (tries) { st.textContent = tr("oln_working", { n: tries }); }, 0, true).then(function (n) {
       rememberPost(n, "note", "📰");
       // Read it now (81i): its news shows at once, not after the next feeds run.
@@ -1034,7 +1034,7 @@
   $("learn-go").onclick = function () {
     var name = ((window.KAFUMU_ME || {}).names || {})[learnLang] || learnLang;
     postCoffee(this, $("learn-status"), function (card) { return tr("learn_text", { lang: name, name: card.name || "" }); },
-      function () { return ["#geo" + currentCell, "#lang" + learnLang, "#learn", "#coffee"].concat(liveEvents.map(function (t) { return "#" + t; })).join(" "); });
+      function () { return ["#geo:" + currentCell, "#lang:" + learnLang, "#learn", "#coffee"].concat(liveEvents.map(function (t) { return "#" + t; })).join(" "); });
   };
 
   function hiddenNotes() { try { return JSON.parse(pref("kafumu.hiddenNotes") || "[]"); } catch (e) { return []; } }
@@ -1048,7 +1048,7 @@
     var b = crypto.getRandomValues(new Uint8Array(16)), secret = Array.from(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
     return crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)).then(function (h) {
       var hx = Array.from(new Uint8Array(h), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
-      return { secret: secret, tag: "#wd" + hx.slice(0, 16) };
+      return { secret: secret, tag: "#wd:" + hx.slice(0, 16) };
     });
   }
   var mySecrets = {};
@@ -1349,7 +1349,7 @@
   // A language tag ("langepo" on a message, "lang:epo" on a meetup) reads as
   // the language, named in yours: "🗣 Esperanto".
   function tagText(t) {
-    var l = /^lang:?([a-z]{3})$/.exec(t);
+    var l = /^lang:([a-z]{3})$/.exec(t);
     if (l) return "🗣 " + String(((window.KAFUMU_ME || {}).names || {})[l[1]] || l[1]).split(" (")[0];
     return /^site_/.test(t) ? "🌐 " + t.slice(5).replace(/_/g, ".") : "#" + t;
   }
@@ -1364,7 +1364,7 @@
     if (!link || !cell || !window.kafumuOLN || linkLines[link] || keptLinks[link]) return;
     keptLinks[link] = true;
     var site = siteTag(link);
-    window.kafumuOLN.post(String(ctx.keep).slice(0, 300) + "\n" + link, "#geo" + cell + " #re" + reID("link", link) + (site ? " #" + site : ""), requiredBits, function () {})
+    window.kafumuOLN.post(String(ctx.keep).slice(0, 300) + "\n" + link, "#geo:" + cell + " #re:" + reID("link", link) + (site ? " #" + site : ""), requiredBits, function () {})
       .then(function (n) { if (n && n.id) { ownNotes.push(n); linkLines[link] = true; if (cell === currentCell) load(currentCell, true); } }, function () { delete keptLinks[link]; });
   }
   // Pictures and videos (92c): shown unless switched off on this device (Me → Look).
@@ -1498,8 +1498,8 @@
       var text = inp.value.trim(), carry = carryOf();
       if (!text || !currentCell || !window.kafumuOLN) return;
       go.disabled = inp.disabled = true;
-      var keywords = olnKeywords().split(" ").filter(function (k) { return /^#lang/.test(k); }).concat(["#re" + rid]).join(" "); // a reply: "#re" and its language only (78a)
-      if (carry) { keywords = "#geo" + carry.cell + " " + keywords; text = carryText(text, carry.about, carry.link); }
+      var keywords = olnKeywords().split(" ").filter(function (k) { return /^#lang:[a-z]{3}$/.test(k); }).concat(["#re:" + rid]).join(" "); // a reply: "#re" and its language only (78a)
+      if (carry) { keywords = "#geo:" + carry.cell + " " + keywords; text = carryText(text, carry.about, carry.link); }
       window.kafumuOLN.post(text, keywords, requiredBits, function (tries) { st.textContent = tr("oln_working", { n: tries }); }, 0, pref("kafumu.postAsMe") !== "0")
         .then(function (n) {
           showOwnReaction(rid, n);
@@ -1547,7 +1547,7 @@
         ev.preventDefault(); ev.stopPropagation();
         if (!currentCell || !window.kafumuOLN) return;
         b.disabled = true;
-        window.kafumuOLN.post(carry ? carryText(e, carry.about, carry.link) : e, (carry ? "#geo" + carry.cell + " " : "") + "#re" + rid, requiredBits, function () {}) // "#re" alone: no place needed (78a)
+        window.kafumuOLN.post(carry ? carryText(e, carry.about, carry.link) : e, (carry ? "#geo:" + carry.cell + " " : "") + "#re:" + rid, requiredBits, function () {}) // "#re" alone: no place needed (78a)
           .then(function (n) { b.textContent = e + " ✓"; b.classList.add("sent"); showOwnReaction(rid, n); if (ctx && ctx.keep) keepItem(ctx); }, function () { b.disabled = false; });
       };
       row.appendChild(b);
@@ -1563,7 +1563,7 @@
         ev.preventDefault(); ev.stopPropagation();
         if (!window.kafumuOLN) return;
         keep.disabled = true;
-        window.kafumuOLN.post("🔁", "#re" + rid, requiredBits + 4, function () {})
+        window.kafumuOLN.post("🔁", "#re:" + rid, requiredBits + 4, function () {})
           .then(function (n) { keep.textContent = "🔁 ✓"; showOwnReaction(rid, n); }, function () { keep.disabled = false; });
       };
       row.appendChild(keep);
@@ -2310,7 +2310,7 @@
     // The tag to look for elsewhere: the filter's tag, or the language's own
     // hashtag (#tokipona for toki pona).
     var etag = view.tag;
-    if (!etag && view.lang) etag = Object.keys(langTagsFor(view.lang)).filter(function (t) { return t !== "lang" + view.lang; })[0] || "lang" + view.lang;
+    if (!etag && view.lang) etag = Object.keys(langTagsFor(view.lang)).filter(function (t) { return t !== "lang:" + view.lang && t !== "lang" + view.lang; })[0] || "lang" + view.lang;
     var matched = ["posts", "notes", "meetups", "people"].reduce(function (n, k) { return n + (b[k] || []).filter(function (x) { return x._match !== false; }).length; }, 0);
     var fn = $("filter-note");
     fn.hidden = !(view.tag || view.lang);

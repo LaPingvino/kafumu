@@ -195,22 +195,26 @@ func parse(raw string, now time.Time, relay bool) (*Note, error) {
 		}
 		seen[f] = true
 		t := f[1:]
-		if strings.HasPrefix(t, "geo") && geo.Valid(t[3:]) {
-			cells = append(cells, t[3:])
+		if cell, ok := geoCellTag(t); ok {
+			cells = append(cells, cell)
 		}
 		if len(tags) < 12 {
 			tags = append(tags, t)
 		}
 	}
 	// A private message (chat between two contacts) has no place: its only
-	// keyword is the pair's tag, #p<32 hex>, and its text is ciphertext.
-	if len(cells) == 0 && len(tags) == 1 && pairTag.MatchString(tags[0]) {
-		return &Note{ID: ID(raw), Raw: raw, Text: text, Tags: tags, Pair: tags[0], Bits: Bits(raw), At: at}, nil
+	// keyword is the pair's tag, #p:<32 hex> (legacy #p<32 hex>), and its
+	// text is ciphertext. Pair stores the derived id ("p"+hex) either way,
+	// so the pair API and device derivations don't change.
+	if len(cells) == 0 && len(tags) == 1 {
+		if pair, ok := pairIDTag(tags[0]); ok {
+			return &Note{ID: ID(raw), Raw: raw, Text: text, Tags: tags, Pair: pair, Bits: Bits(raw), At: at}, nil
+		}
 	}
 	if utf8.RuneCountInString(text) > MaxText {
 		return nil, ErrFormat // readable text: the long limit is for ciphertext only
 	}
-	// A reaction needs no place (Joop): "#re<id>" says what it's about, and
+	// A reaction needs no place (Joop): "#re:<id>" says what it's about, and
 	// it's found from that thing wherever it is (77b). The API files such
 	// lines under the cell Everywhere, which no area's list includes.
 	// A line without a place about a subject ("#esperanto") is filed there
@@ -232,8 +236,8 @@ func parse(raw string, now time.Time, relay bool) (*Note, error) {
 		n.Subj = subj
 	}
 	for _, t := range tags {
-		if reTag.MatchString(t) {
-			n.Re = t[2:]
+		if id, ok := reIDTag(t); ok {
+			n.Re = id
 			break
 		}
 	}
@@ -319,28 +323,70 @@ var srcURL = regexp.MustCompile(`https?://[^\s<>"]+`)
 // IsSource: a line that adds a news or calendar source to its area.
 func IsSource(n *Note) bool { return slices.Contains(n.Tags, "feed") }
 
-var reTag = regexp.MustCompile(`^re[0-9a-f]{10}$`)
+// Protocol tags carry a colon separator (ticket #49): #geo:<cell>,
+// #lang:<code>, #nick:<name>, #re:<id>, #wd:<hex>, #rka:/#rkb:<hex>,
+// #p:<hex>. The colon is what makes a tag plumbing; without it a tag is
+// a subject, so #nickname and #languid are rooms, not a nick and a
+// language (the old unseparated shapes ate them, #48's leftover).
+// Legacy unseparated machine tags (geo/re/wd/rk/p — hex/cell shapes no
+// human subject collides with) still read during the transition, so
+// in-flight lines (≤7d) and peer nodes keep place, thread, private
+// mailbox and withdrawal. Legacy nick/lang reserve nothing any more.
+var reTag = regexp.MustCompile(`^re:?[0-9a-f]{10}$`)
 
-// langTag: a language tag, #lang + the 3-letter code (#langeng, #langepo).
-var langTag = regexp.MustCompile(`^lang[a-z]{3}$`)
+// langTag: a language tag, #lang: + the 3-letter code (#lang:eng).
+var langTag = regexp.MustCompile(`^lang:[a-z]{3}$`)
 
-// rkTag: a reply-key tag, #rka/#rkb + 33 hex (pair.js replyKey).
-var rkTag = regexp.MustCompile(`^rk[ab][0-9a-f]{33}$`)
+// rkTag: a reply-key tag, #rka:/#rkb: + 33 hex (pair.js replyKey).
+var rkTag = regexp.MustCompile(`^rk[ab]:?[0-9a-f]{33}$`)
 
-// isSubject: a tag (not #everywhere, the main chat tag) that says what a line is about, not where, in what
-// language, what it answers or how to reach its author. Reserved prefixes
-// reserve only their exact protocol shapes (ticket #48): #languages is a
-// subject, not a #lang… tag, and #geography is not a #geo<cell>.
-func isSubject(t string) bool {
-	if t == "ask" || t == "everywhere" || langTag.MatchString(t) ||
-		reTag.MatchString(t) || pairTag.MatchString(t) ||
-		rkTag.MatchString(t) || wdTag.MatchString(t) {
-		return false
+// geoCellTag: the cell a #geo tag names, canonical or legacy.
+func geoCellTag(t string) (string, bool) {
+	if cell, ok := strings.CutPrefix(t, "geo:"); ok && geo.Valid(cell) {
+		return cell, true
 	}
 	if strings.HasPrefix(t, "geo") && geo.Valid(t[3:]) {
+		return t[3:], true
+	}
+	return "", false
+}
+
+// reIDTag: the reply id a #re tag names, canonical or legacy.
+func reIDTag(t string) (string, bool) {
+	if !reTag.MatchString(t) {
+		return "", false
+	}
+	return strings.TrimPrefix(strings.TrimPrefix(t, "re:"), "re"), true
+}
+
+// pairIDTag: the derived pair id ("p"+32 hex) a #p tag names, canonical
+// or legacy. The id itself never changes; only the keyword gained ":".
+func pairIDTag(t string) (string, bool) {
+	if hexpart, ok := strings.CutPrefix(t, "p:"); ok && pairTag.MatchString("p"+hexpart) {
+		return "p" + hexpart, true
+	}
+	if pairTag.MatchString(t) {
+		return t, true
+	}
+	return "", false
+}
+
+// isSubject: a tag (not #everywhere, the main chat tag) that says what a
+// line is about, not where, in what language, what it answers or how to
+// reach its author. Colon tags are protocol; bare exact words #ask and
+// #everywhere stay reserved by design.
+func isSubject(t string) bool {
+	if t == "ask" || t == "everywhere" || langTag.MatchString(t) ||
+		reTag.MatchString(t) || rkTag.MatchString(t) || wdTag.MatchString(t) {
 		return false
 	}
-	if strings.HasPrefix(t, "nick") && validNick(t[4:]) {
+	if _, ok := geoCellTag(t); ok {
+		return false
+	}
+	if _, ok := pairIDTag(t); ok {
+		return false
+	}
+	if name, ok := strings.CutPrefix(t, "nick:"); ok && validNick(name) {
 		return false
 	}
 	return true
@@ -350,10 +396,10 @@ func isSubject(t string) bool {
 // spotting must not skip #languages either).
 func IsSubject(t string) bool { return isSubject(t) }
 
-// wdTag: a line's withdrawal commitment (88b): "wd" + the first 16 hex of
+// wdTag: a line's withdrawal commitment (88b): "wd:" + the first 16 hex of
 // SHA-256(secret), the secret kept on the device that sent it. Showing the
 // secret takes the line down; nobody else has it.
-var wdTag = regexp.MustCompile(`^wd[0-9a-f]{16}$`)
+var wdTag = regexp.MustCompile(`^wd:?[0-9a-f]{16}$`)
 
 // Withdraw takes down line id if secret matches its #wd tag.
 func (s *Service) Withdraw(ctx context.Context, id, secret string) error {
@@ -362,7 +408,8 @@ func (s *Service) Withdraw(ctx context.Context, id, secret string) error {
 		return err
 	}
 	h := sha256.Sum256([]byte(secret))
-	if len(secret) < 16 || !slices.Contains(n.Tags, "wd"+hex.EncodeToString(h[:])[:16]) {
+	commit := hex.EncodeToString(h[:])[:16]
+	if len(secret) < 16 || !(slices.Contains(n.Tags, "wd:"+commit) || slices.Contains(n.Tags, "wd"+commit)) {
 		return ErrNotYours
 	}
 	if err := s.Hide(ctx, id); err != nil {
@@ -444,9 +491,11 @@ const PairTTL = 7 * 24 * time.Hour
 
 // ForPair returns the live private messages under a pair tag, oldest first.
 func (s *Service) ForPair(ctx context.Context, tag string) ([]*Note, error) {
-	if !pairTag.MatchString(tag) {
+	pair, ok := pairIDTag(tag)
+	if !ok {
 		return nil, ErrFormat
 	}
+	tag = pair
 	ns, err := s.Store.ByPair(ctx, tag, s.Now())
 	if err != nil {
 		return nil, err
@@ -455,7 +504,7 @@ func (s *Service) ForPair(ctx context.Context, tag string) ([]*Note, error) {
 	return ns, nil
 }
 
-// ReID is a thing's reply id (its "#re" tag without "re"), as the device
+// ReID is a thing's reply id (its "#re:" tag without "re:"), as the device
 // makes it for anything that isn't a line: the first 10 hex of
 // SHA-1("kind:id"), e.g. ReID("meetup", id).
 func ReID(kind, id string) string {

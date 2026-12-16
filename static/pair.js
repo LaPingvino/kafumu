@@ -638,9 +638,9 @@
     function sendChat(c, text, mine) {
       var key = unb64(c.key), at = new Date().toISOString();
       return Promise.all([chatTag(key, 1 - c.role), seal(key, "chat", { text: Array.from(String(text)).slice(0, 500).join(""), at: at })]).then(function (r) {
-        return mine(r[1], "#" + r[0], 4).catch(function (e) { // oln.BaseBits (v2): about a second
+        return mine(r[1], "#p:" + r[0].slice(1), 4).catch(function (e) { // oln.BaseBits (v2): about a second
           if (!isNetErr(e)) throw e;
-          return enqueue({ kind: "oln", text: r[1], keywords: "#" + r[0], bits: 4 }); // offline: waits in the outbox
+          return enqueue({ kind: "oln", text: r[1], keywords: "#p:" + r[0].slice(1), bits: 4 }); // offline: waits in the outbox
         });
       }).then(function () { return at; });
     }
@@ -710,7 +710,7 @@
               var until = Date.now() + (lifeMs || 864e5) + 7 * 864e5;
               ks = (ks || []).filter(function (x) { return x.until > Date.now(); })
                 .concat([{ tag: tag, pub: h, privJwk: r[1], text: String(text || "").slice(0, 140), until: until }]).slice(-100);
-              return store.set("replyKeys", ks).then(function () { return "#rka" + h.slice(0, 33) + " #rkb" + h.slice(33); });
+              return store.set("replyKeys", ks).then(function () { return "#rka:" + h.slice(0, 33) + " #rkb:" + h.slice(33); });
             });
           });
         });
@@ -718,8 +718,8 @@
     }
     // replyKeyOf: a post's reply key from its tags, or null.
     function replyKeyOf(tags) {
-      var a = (tags || []).filter(function (t) { return /^rka[0-9a-f]{33}$/.test(t); })[0], b = (tags || []).filter(function (t) { return /^rkb[0-9a-f]{33}$/.test(t); })[0];
-      return a && b ? a.slice(3) + b.slice(3) : null;
+      var a = (tags || []).filter(function (t) { return /^rka:?[0-9a-f]{33}$/.test(t); })[0], b = (tags || []).filter(function (t) { return /^rkb:?[0-9a-f]{33}$/.test(t); })[0];
+      return a && b ? a.replace(/^rka:?/, "") + b.replace(/^rkb:?/, "") : null;
     }
     function threads() { return store.get("answers").then(function (t) { return t || []; }); }
     function putThread(c) {
@@ -738,7 +738,7 @@
         return rawPub(k).then(function (ephRaw) {
           return pairKey(k.privateKey, rkRaw, rkRaw, ephRaw).then(function (key) {
             return Promise.all([answerTag(rkRaw), seal(key, "answer", { text: body, at: at }), contactID(key)]).then(function (r) {
-              return mine(b64(ephRaw) + "." + r[1], "#" + r[0], 4).then(function () {
+              return mine(b64(ephRaw) + "." + r[1], "#p:" + r[0].slice(1), 4).then(function () {
                 var c = { answer: true, id: r[2], key: b64(key), role: 1, post: { id: note.id, text: String(note.text || "").slice(0, 140) },
                   messages: [{ me: true, text: body, at: at }], createdAt: at };
                 return putThread(c).then(function () { return c; });

@@ -112,6 +112,15 @@ try {
   check("languages room names itself", langRoom.topic.includes("#languages") &&
     langRoom.invite.includes("#languages") && !langRoom.invite.includes("#esperanto"),
     JSON.stringify(langRoom));
+  // Ticket #49: #nickname is a subject room too (protocol tags carry a
+  // colon: #nick:<name>), not nick "name".
+  await ev("window.kafumuOpenChat('#nickname')");
+  await sleep(800);
+  const nickRoom = await ev(`(()=>({topic:document.querySelector('.banner-topic').textContent,
+    invite:document.querySelector('.banner-invite').textContent}))()`);
+  check("nickname room names itself", nickRoom.topic.includes("#nickname") &&
+    nickRoom.invite.includes("#nickname"),
+    JSON.stringify(nickRoom));
   await ev("window.kafumuOpenChat('#esperanto')");
   await sleep(800);
   // Dock: parks exact room, chip restores it (ticket #34/#35).

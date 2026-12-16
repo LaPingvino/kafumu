@@ -1,6 +1,6 @@
 // The constant conversation (chat banner): an IRC-feeling strip under the
 // header on every page, fed by OLN. One channel at a time — your area
-// (#geo…), a subject (#esperanto), or everywhere while you have no area —
+// (#geo:…), a subject (#esperanto), or everywhere while you have no area —
 // and the scope narrows by itself as local life grows (see
 // internal/oln/stream.go). Joining is IRC: /join #esperanto narrows to a
 // subject, /join <code> or /join #geo<code> to a place, /part goes back.
@@ -530,7 +530,7 @@
   function join(arg) {
     arg = (arg || "").trim().toLowerCase();
     if (arg === "everywhere" || arg === "#everywhere") return setChannel("everywhere");
-    var m = /^#?geo([0-9a-z]{6})$/.exec(arg) || /^([0-9a-z]{6})$/.exec(arg);
+    var m = /^#?geo:?([0-9a-z]{6})$/.exec(arg) || /^([0-9a-z]{6})$/.exec(arg);
     if (m) channel = "geo:" + m[1];
     else if (/^#?[a-z0-9][a-z0-9-]{1,39}$/.test(arg)) channel = "#" + arg.replace(/^#/, "");
     else { sys(tr("banner_join_what", "join what? /join #subject or /join <area code>")); return; }
@@ -566,10 +566,10 @@
     var asMe = document.body.dataset.named === "1";
     // #everywhere is the main tag, prefixed on every chat line so any
     // OLN system can hook the whole conversation; joining a topic or
-    // a location adds that tag after it (#everywhere #geo… #esperanto).
-    var kw = "#everywhere #geo" + cell + (subject() ? " #" + subject() : "") +
-      (thread() ? " #re" + thread() : "") +
-      (!asMe && myNick() ? " #nick" + myNick() : "");
+    // a location adds that tag after it (#everywhere #geo:… #esperanto).
+    var kw = "#everywhere #geo:" + cell + (subject() ? " #" + subject() : "") +
+      (thread() ? " #re:" + thread() : "") +
+      (!asMe && myNick() ? " #nick:" + myNick() : "");
     // Optimistic echo: mining + the stream cache can take a while,
     // but saying something should look instant. The echo is dimmed
     // until the stream confirms it (see poll), removed on failure.

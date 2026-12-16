@@ -132,7 +132,7 @@ func TestStreamExcludesPrivateAndSources(t *testing.T) {
 func TestStreamCommentsAreSidechatThreads(t *testing.T) {
 	parent := &Note{ID: "parentline1", Text: "coffee?", Cell: homeCell}
 	rid := ReID("note", parent.ID)
-	comment := &Note{Text: "yes!", Cell: homeCell, Re: rid, Tags: []string{"geo" + homeCell, "re" + rid, "nickjoop"}}
+	comment := &Note{Text: "yes!", Cell: homeCell, Re: rid, Tags: []string{"geo" + homeCell, "re" + rid, "nick:joop"}}
 	s := streamService(t, parent, comment)
 	st, err := s.StreamFor(context.Background(), homeCell, 0)
 	if err != nil {
@@ -150,17 +150,16 @@ func TestStreamCommentsAreSidechatThreads(t *testing.T) {
 	}
 }
 
-// Ticket #48: "#languages" is a subject, not a language tag — only the
-// exact #lang<3-letter code> shape is reserved. The overview feed showed
-// "Hello language lovers!" under #languages while the room said quiet,
-// because HandleStream rejected subject=languages as a #lang… tag. Same
-// trap for #geography (#geo<cell>) and friends: reserved prefixes only
-// reserve their exact protocol shapes.
+// Ticket #48: "#languages" is a subject, not a language tag. The overview
+// feed showed "Hello language lovers!" under #languages while the room
+// said quiet, because HandleStream rejected subject=languages as a
+// #lang… tag. Same trap for #geography. (Ticket #49 then gave protocol
+// tags a colon separator; see TestSeparatorProtocolTicket49.)
 func TestStreamSubjectLanguagesTicket48(t *testing.T) {
 	for tag, want := range map[string]bool{
 		"languages": true, "geography": true, "esperanto": true,
-		"langeng": false, "langepo": false, "geo" + homeCell: false,
-		"nickjoop": false, "everywhere": false, "ask": false,
+		"langeng": true, "langepo": true, "geo" + homeCell: false,
+		"nickjoop": true, "everywhere": false, "ask": false,
 		"rka" + strings.Repeat("a", 33): false,
 		"rkb" + strings.Repeat("b", 33): false,
 	} {
@@ -178,12 +177,77 @@ func TestStreamSubjectLanguagesTicket48(t *testing.T) {
 		t.Fatalf("subject=languages: code=%d body=%s", rec.Code, rec.Body.String())
 	}
 	// The reserved shapes themselves stay rejected as subjects.
-	for _, subject := range []string{"langeng", "geo" + homeCell} {
+	for _, subject := range []string{"lang:eng", "geo" + homeCell} {
 		rec = httptest.NewRecorder()
 		s.HandleStream(rec, httptest.NewRequest(http.MethodGet,
 			"/api/oln/stream?subject="+subject, nil))
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("subject=%s: code=%d, want 400", subject, rec.Code)
 		}
+	}
+}
+
+// Ticket #49: protocol tags carry a colon separator (#geo:<cell>,
+// #lang:<code>, #nick:<name>, #re:<id>…), so a subject that exactly fits
+// the old unseparated shape is a subject again: #nickname is not nick
+// "name", #languid is not lang "uid" (both stream-400ed live). Legacy
+// unseparated machine tags (geo/re/wd/rk/p — hex/cell shapes) still read
+// during the transition; legacy nick/lang no longer reserve anything.
+func TestSeparatorProtocolTicket49(t *testing.T) {
+	for tag, want := range map[string]bool{
+		"nickname": true, "nicknames": true, "languid": true,
+		"languages": true, "geography": true, "langeng": true, "nickjoop": true,
+		"geo:" + homeCell: false, "lang:eng": false, "nick:joop": false,
+		"re:0123456789": false, "wd:" + strings.Repeat("a", 16): false,
+		"rka:" + strings.Repeat("a", 33): false, "p:" + strings.Repeat("a", 32): false,
+		"geo" + homeCell: false, "re0123456789": false,
+		"wd" + strings.Repeat("a", 16): false, "p" + strings.Repeat("a", 32): false,
+		"everywhere": false, "ask": false,
+	} {
+		if got := isSubject(tag); got != want {
+			t.Errorf("isSubject(%q) = %v, want %v", tag, got, want)
+		}
+	}
+	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	// Canonical line: place, language and nick all read through the colon,
+	// and #nickname rides along as the subject it is.
+	n, err := Parse(mine(0, now, "names are fun", "#everywhere #geo:"+homeCell+" #nickname #lang:eng #nick:joop"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Cell != homeCell {
+		t.Fatalf("cell=%q, want %q", n.Cell, homeCell)
+	}
+	if got := streamLine(n, 0).Nick; got != "joop" {
+		t.Fatalf("nick=%q, want joop", got)
+	}
+	s := streamService(t, &Note{Text: "names are fun", Cell: homeCell,
+		Tags: []string{"everywhere", "geo:" + homeCell, "nickname", "lang:eng", "nick:joop"}})
+	for _, subject := range []string{"nickname", "languid"} {
+		rec := httptest.NewRecorder()
+		s.HandleStream(rec, httptest.NewRequest(http.MethodGet, "/api/oln/stream?subject="+subject, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("subject=%s: code=%d, want 200", subject, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	s.HandleStream(rec, httptest.NewRequest(http.MethodGet, "/api/oln/stream?subject=nickname", nil))
+	if !strings.Contains(rec.Body.String(), "names are fun") {
+		t.Fatalf("nickname room missing its line: %s", rec.Body.String())
+	}
+	// Legacy machine tags still parse (in-flight lines, peers).
+	old, err := Parse(mine(0, now, "old line", "#geo"+homeCell+" #re0123456789"), now)
+	if err != nil || old.Cell != homeCell || old.Re != "0123456789" {
+		t.Fatalf("legacy geo/re: %+v err=%v", old, err)
+	}
+	// Canonical pair tag normalises to the derived pair id (API unchanged).
+	pair, err := Parse(mine(0, now, "ciphertext", "#p:"+strings.Repeat("a", 32)), now)
+	if err != nil || pair.Pair != "p"+strings.Repeat("a", 32) {
+		t.Fatalf("canonical pair: %+v err=%v", pair, err)
+	}
+	// Canonical reaction needs no place, like the legacy one.
+	re, err := Parse(mine(0, now, "👍", "#re:0123456789"), now)
+	if err != nil || re.Re != "0123456789" || re.Cell != Everywhere {
+		t.Fatalf("canonical re: %+v err=%v", re, err)
 	}
 }

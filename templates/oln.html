@@ -6,8 +6,8 @@
   <h2>What it is</h2>
   <p>The <strong>Open Location Network</strong> is a way to leave short public messages <em>at a place</em> without
   accounts, servers you must trust, or location tracking. A message is plain text plus hashtags. The place is a
-  hashtag too: <code>#geo</code> followed by the first six characters of the area's
-  <a href="https://maps.google.com/pluscodes/">plus code</a> (about 5 km across), e.g. <code>#geo8ccgmw</code>.
+  hashtag too: <code>#geo:</code> followed by the first six characters of the area's
+  <a href="https://maps.google.com/pluscodes/">plus code</a> (about 5 km across), e.g. <code>#geo:8ccgmw</code>.
   Anyone can store, index and pass these messages on; a node is just something that does that.</p>
   <p>Instead of an account, every message carries a small <strong>proof of work</strong>: the sender's device tries
   numbers until the message's <strong>Argon2id</strong> hash starts with enough zero bits. Argon2id is memory-hard,
@@ -22,24 +22,27 @@
   OLN node: its local messages, questions, answers and reactions are all OLN messages.</p>
 
   <h2>The message format</h2>
-  <pre><code>v2;nonce;YYYYMMDDhhmmss;base64url(text);#geo8ccgmw #langeng #coffee</code></pre>
+  <pre><code>v2;nonce;YYYYMMDDhhmmss;base64url(text);#geo:8ccgmw #lang:eng #coffee</code></pre>
   <ul>
     <li><strong>v2</strong>: the format version (v2 = Argon2id work).</li>
     <li><strong>nonce</strong>: the number the sender searched for.</li>
     <li><strong>date</strong>: when it was made, in UTC; nodes accept a ±10 minute clock difference.</li>
     <li><strong>text</strong>: the message, UTF-8, base64url without padding.</li>
-    <li><strong>keywords</strong>: space-separated hashtags; one <code>#geo…</code> cell. Kafumu also uses
-      <code>#lang&lt;iso639-3&gt;</code>, <code>#ask</code> for questions and <code>#re&lt;10 hex&gt;</code> for answers
+    <li><strong>keywords</strong>: space-separated hashtags; one <code>#geo:…</code> cell. Protocol tags carry a
+      colon — that is what makes them plumbing instead of a subject, so <code>#nickname</code> is a topic, not a
+      name. Kafumu also uses <code>#lang:&lt;iso639-3&gt;</code>, <code>#nick:&lt;name&gt;</code>, <code>#ask</code>
+      for questions and <code>#re:&lt;10 hex&gt;</code> for answers
       and reactions (the first ten hex of the message id it answers). A reaction needs no place:
-      <code>#re…</code> alone says what it's about. A line about a subject for everyone into it, wherever they are,
-      needs none either: <code>#esperanto</code> without a <code>#geo</code>. <code>#feed</code> with a link in the text
+      <code>#re:…</code> alone says what it's about. A line about a subject for everyone into it, wherever they are,
+      needs none either: <code>#esperanto</code> without a <code>#geo:</code>. (This node still reads the old
+      unseparated <code>#geo…</code>/<code>#re…</code> machine tags during the transition.) <code>#feed</code> with a link in the text
       adds a news or calendar source to its area; this node only takes those posted under a name by an account
       with a passkey, at most 20 live each. A source doesn't expire like a message: each time this node reads its
       feed well it stays another 90 days, so a working source lasts; one that can't be read for 90 days goes (it is
       also kept another week when it is among the ten sources of its area people reacted to most that week, and
       posting it again renews it). This node also keeps a line
-      while something live refers to it: a <code>#re</code> answer that outlives it extends it, so a chain lives
-      as long as its newest link (🔁 on a line does exactly that). <code>#wd&lt;16 hex&gt;</code> is a way to take a
+      while something live refers to it: a <code>#re:</code> answer that outlives it extends it, so a chain lives
+      as long as its newest link (🔁 on a line does exactly that). <code>#wd:&lt;16 hex&gt;</code> is a way to take a
       line back: the first 16 hex of SHA-256 of a secret only the sending device keeps; showing that secret
       (<code>POST /api/oln/withdraw?id=…&amp;secret=…</code>) hides the line here.</li>
   </ul>
@@ -61,10 +64,10 @@
   <p>First ask how much work the cell currently wants, then mine and post the raw line:</p>
   <pre><code>curl 'https://kafumu.com/api/oln/required?cell=8ccgmw'      # {"bits": 12}
 curl 'https://kafumu.com/api/oln/required?re=54cecdf267'    # a reaction: priced by what it answers
-curl -X POST --data-binary 'v2;nonce;20261004183000;SGVsbG8;#geo8ccgmw' https://kafumu.com/api/oln</code></pre>
+curl -X POST --data-binary 'v2;nonce;20261004183000;SGVsbG8;#geo:8ccgmw' https://kafumu.com/api/oln</code></pre>
   <p>Answers: <code>200</code> with the stored message (and its expiry), <code>402</code> when the work is too low
   (mine more bits), <code>400</code> for a malformed line, a clock off by more than ten minutes, or no place and
-  nothing to be about (no <code>#geo</code> cell, no <code>#re</code>, no subject).</p>
+  nothing to be about (no <code>#geo:</code> cell, no <code>#re:</code>, no subject).</p>
   <p>Mining in JavaScript with <a href="https://www.npmjs.com/package/hash-wasm">hash-wasm</a>'s Argon2id:</p>
   <pre><code>// Argon2id → leading zero bits; try nonces until there are enough.
 const salt = new TextEncoder().encode("OLN-v2-proofwork");

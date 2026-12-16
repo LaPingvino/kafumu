@@ -35,13 +35,13 @@ if (got.length !== 2 || got[0].text !== "Need a ladder" || got[1].text !== "Bike
 // post: what goes to the miner is ciphertext under the tag.
 let mined;
 const p = await B.post(key, { kind: "offer", text: "Bread", price: 1 }, async (text, kw, bits) => { mined = { text, kw, bits }; return { id: "x" }; });
-if (mined.kw !== "#" + t || mined.text.includes("Bread") || p.id !== "x") fail("post " + JSON.stringify(mined));
+if (mined.kw !== "#p:" + t.slice(1) || mined.text.includes("Bread") || p.id !== "x") fail("post " + JSON.stringify(mined));
 // Swap asks (97h): under the member's own tag, not the board's; readFor
 // mixes the ones to me into the board.
 let swapKw;
 await B.askSwap(key, "ana", "bea", "https://x/c#k", async (text, kw) => { swapKw = kw; return { id: "s" }; });
 const swapTag = await B.tag(key, "swap:bea");
-if (swapKw !== "#" + swapTag || swapTag === t || swapTag === await B.tag(key, "swap:cas")) fail("swap tag " + swapKw);
+if (swapKw !== "#p:" + swapTag.slice(1) || swapTag === t || swapTag === await B.tag(key, "swap:cas")) fail("swap tag " + swapKw);
 const swap = await B.seal(key, { kind: "swap", by: "ana", to: "bea", connect: "https://x/c#k", at: "2026-10-15T14:00:00Z" });
 globalThis.fetch = async (u) => ({ ok: true, json: async () => u.endsWith(swapTag) ? [{ id: "s", text: swap, at: "2026-10-15T14:00:00Z" }] : posts });
 const mix = await B.readFor(key, "bea");

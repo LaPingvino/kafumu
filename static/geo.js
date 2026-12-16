@@ -53,9 +53,9 @@
     return out;
   }
 
-  // parsePlace accepts a #geo cell, a full plus code, or "lat,lon".
+  // parsePlace accepts a #geo: cell, a full plus code, or "lat,lon".
   function parsePlace(s) {
-    s = s.trim().toLowerCase().replace(/^#?geo/, "");
+    s = s.trim().toLowerCase().replace(/^#?geo:?/, "");
     var m = s.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
     if (m) return cell(parseFloat(m[1]), parseFloat(m[2]));
     s = s.replace(/[\s+]/g, "");
