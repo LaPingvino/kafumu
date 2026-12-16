@@ -522,7 +522,9 @@
   function setChannel(ch) { channel = ch; store("kafumu.bannerChannel", channel); scope = ""; gen++; lastKey = null; seenLineIds = null;
     if (notifyAwayOn()) refreshNotify(false);
     lastLines = []; pending = []; drawChanLabels(); render([]);
-    if (topic) { topic.textContent = ""; topic.appendChild(el("strong", "", chanName())); }
+    // Topic + invite name the new room at once (ticket #48: a failed
+    // poll left "#esperanto" invite text sitting in #languages).
+    drawTopic({ scope: "everywhere", counts: {} });
     sys(tr("banner_joined", "you joined {chan}").replace("{chan}", chanName()));
     if (typeof drawSides === "function") drawSides(); poll(); }
   function join(arg) {

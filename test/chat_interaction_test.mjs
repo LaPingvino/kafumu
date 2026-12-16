@@ -103,6 +103,17 @@ try {
     await ev("document.querySelector('.banner-topic').textContent"));
   check("nick shown in head", await ev(
     "document.querySelector('.banner-nickbtn').textContent.includes('testnick')"));
+  // Ticket #48: #languages is a subject room (not a #lang… tag), and
+  // switching rooms renames topic + invite at once, no stale #esperanto.
+  await ev("window.kafumuOpenChat('#languages')");
+  await sleep(800);
+  const langRoom = await ev(`(()=>({topic:document.querySelector('.banner-topic').textContent,
+    invite:document.querySelector('.banner-invite').textContent}))()`);
+  check("languages room names itself", langRoom.topic.includes("#languages") &&
+    langRoom.invite.includes("#languages") && !langRoom.invite.includes("#esperanto"),
+    JSON.stringify(langRoom));
+  await ev("window.kafumuOpenChat('#esperanto')");
+  await sleep(800);
   // Dock: parks exact room, chip restores it (ticket #34/#35).
   await ev("document.querySelector('.banner-min').click()");
   await sleep(400);

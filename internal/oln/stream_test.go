@@ -3,6 +3,9 @@ package oln
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -144,5 +147,43 @@ func TestStreamCommentsAreSidechatThreads(t *testing.T) {
 	}
 	if th.Scope != "thread" || len(th.Lines) != 1 || th.Lines[0].Text != "yes!" || th.Lines[0].Nick != "joop" || th.Counts["thread"] != 1 {
 		t.Fatalf("thread=%+v", th)
+	}
+}
+
+// Ticket #48: "#languages" is a subject, not a language tag — only the
+// exact #lang<3-letter code> shape is reserved. The overview feed showed
+// "Hello language lovers!" under #languages while the room said quiet,
+// because HandleStream rejected subject=languages as a #lang… tag. Same
+// trap for #geography (#geo<cell>) and friends: reserved prefixes only
+// reserve their exact protocol shapes.
+func TestStreamSubjectLanguagesTicket48(t *testing.T) {
+	for tag, want := range map[string]bool{
+		"languages": true, "geography": true, "esperanto": true,
+		"langeng": false, "langepo": false, "geo" + homeCell: false,
+		"nickjoop": false, "everywhere": false, "ask": false,
+		"rka" + strings.Repeat("a", 33): false,
+		"rkb" + strings.Repeat("b", 33): false,
+	} {
+		if got := isSubject(tag); got != want {
+			t.Errorf("isSubject(%q) = %v, want %v", tag, got, want)
+		}
+	}
+	note := &Note{Text: "Hello language lovers!", Cell: homeCell,
+		Tags: []string{"everywhere", "geo" + homeCell, "languages"}}
+	s := streamService(t, note)
+	rec := httptest.NewRecorder()
+	s.HandleStream(rec, httptest.NewRequest(http.MethodGet,
+		"/api/oln/stream?subject=languages", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Hello language lovers!") {
+		t.Fatalf("subject=languages: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	// The reserved shapes themselves stay rejected as subjects.
+	for _, subject := range []string{"langeng", "geo" + homeCell} {
+		rec = httptest.NewRecorder()
+		s.HandleStream(rec, httptest.NewRequest(http.MethodGet,
+			"/api/oln/stream?subject="+subject, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("subject=%s: code=%d, want 400", subject, rec.Code)
+		}
 	}
 }

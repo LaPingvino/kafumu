@@ -253,10 +253,12 @@ func guessCell(latlon string) string {
 // the same shape /join accepts; anything else is not a room.
 func (h *Home) ShowRoom(w http.ResponseWriter, r *http.Request) {
 	room := strings.ToLower(r.PathValue("topic"))
-	ok := room == "everywhere" ||
-		(len(room) == 9 && strings.HasPrefix(room, "geo") && geo.Valid(room[3:])) ||
+	// Only geo<valid cell> is a place room; #geography is a subject
+	// (ticket #48, same exact-shape rule as oln.isSubject).
+	place := len(room) == 9 && strings.HasPrefix(room, "geo") && geo.Valid(room[3:])
+	ok := room == "everywhere" || place ||
 		(len(room) >= 2 && len(room) <= 40 && room[0] >= 'a' && room[0] <= 'z' || len(room) >= 2 && len(room) <= 40 && room[0] >= '0' && room[0] <= '9')
-	if ok && room != "everywhere" && !strings.HasPrefix(room, "geo") {
+	if ok && room != "everywhere" && !place {
 		for _, c := range room {
 			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
 				ok = false
@@ -269,7 +271,7 @@ func (h *Home) ShowRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	p := homePage{page: h.newPage(r, "#"+room), LangNames: langs.Names, LangTags: langs.Tags, From1: langs.From1}
 	p.Tab, p.Help, p.Room = "around", "around", room
-	if strings.HasPrefix(room, "geo") {
+	if place {
 		p.Cell = room[3:]
 	}
 	if u := p.User; u != nil {
@@ -708,7 +710,7 @@ func (h *Home) foundEvents(b *bundle, now time.Time) []gazetteer.EventTag {
 		known[e.Tag] = true
 	}
 	skip := func(t string) bool {
-		if len(t) < 3 || known[t] || strings.HasPrefix(t, "geo") || strings.HasPrefix(t, "lang") || strings.HasPrefix(t, "re") && len(t) == 12 {
+		if len(t) < 3 || known[t] || !oln.IsSubject(t) {
 			return true
 		}
 		switch t {

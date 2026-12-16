@@ -239,7 +239,7 @@ func parse(raw string, now time.Time, relay bool) (*Note, error) {
 	}
 	if slices.Contains(tags, "ask") {
 		for _, t := range tags {
-			if t != "ask" && !strings.HasPrefix(t, "geo") && !strings.HasPrefix(t, "lang") && !reTag.MatchString(t) {
+			if isSubject(t) {
 				n.Asks = append(n.Asks, t)
 			}
 		}
@@ -321,12 +321,34 @@ func IsSource(n *Note) bool { return slices.Contains(n.Tags, "feed") }
 
 var reTag = regexp.MustCompile(`^re[0-9a-f]{10}$`)
 
+// langTag: a language tag, #lang + the 3-letter code (#langeng, #langepo).
+var langTag = regexp.MustCompile(`^lang[a-z]{3}$`)
+
+// rkTag: a reply-key tag, #rka/#rkb + 33 hex (pair.js replyKey).
+var rkTag = regexp.MustCompile(`^rk[ab][0-9a-f]{33}$`)
+
 // isSubject: a tag (not #everywhere, the main chat tag) that says what a line is about, not where, in what
-// language, what it answers or how to reach its author.
+// language, what it answers or how to reach its author. Reserved prefixes
+// reserve only their exact protocol shapes (ticket #48): #languages is a
+// subject, not a #lang… tag, and #geography is not a #geo<cell>.
 func isSubject(t string) bool {
-	return t != "ask" && t != "everywhere" && !strings.HasPrefix(t, "geo") && !strings.HasPrefix(t, "lang") && !strings.HasPrefix(t, "nick") && !reTag.MatchString(t) &&
-		!pairTag.MatchString(t) && !strings.HasPrefix(t, "rka") && !strings.HasPrefix(t, "rkb") && !wdTag.MatchString(t)
+	if t == "ask" || t == "everywhere" || langTag.MatchString(t) ||
+		reTag.MatchString(t) || pairTag.MatchString(t) ||
+		rkTag.MatchString(t) || wdTag.MatchString(t) {
+		return false
+	}
+	if strings.HasPrefix(t, "geo") && geo.Valid(t[3:]) {
+		return false
+	}
+	if strings.HasPrefix(t, "nick") && validNick(t[4:]) {
+		return false
+	}
+	return true
 }
+
+// IsSubject is isSubject for callers outside the package (event-tag
+// spotting must not skip #languages either).
+func IsSubject(t string) bool { return isSubject(t) }
 
 // wdTag: a line's withdrawal commitment (88b): "wd" + the first 16 hex of
 // SHA-256(secret), the secret kept on the device that sent it. Showing the
