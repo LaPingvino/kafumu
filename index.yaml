@@ -17,3 +17,8 @@ indexes:
     properties:
       - name: cell
       - name: expires_at
+  - kind: Note
+    properties:
+      - name: public
+      - name: created_at
+        direction: desc

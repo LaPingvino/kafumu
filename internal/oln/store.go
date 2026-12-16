@@ -32,6 +32,7 @@ func (s *DatastoreStore) Get(ctx context.Context, id string) (*Note, error) {
 }
 
 func (s *DatastoreStore) Put(ctx context.Context, n *Note) error {
+	n.MarkIndexed()
 	_, err := s.DB.Put(ctx, datastore.NameKey(noteKind, n.ID, nil), n)
 	return err
 }
@@ -102,6 +103,7 @@ func (s *MemoryStore) Get(_ context.Context, id string) (*Note, error) {
 }
 
 func (s *MemoryStore) Put(_ context.Context, n *Note) error {
+	n.MarkIndexed()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.notes[n.ID] = *n
@@ -334,25 +336,27 @@ func (s *MemoryStore) ByPrefix(_ context.Context, prefix string) ([]*Note, error
 	return out, nil
 }
 
-// Recent: live notes, newest first, at most limit. Datastore has no
-// composite index for this and needs none: expires_at alone is a
-// single-property index, the scan is capped, and sorting happens here.
-// (If live volume ever outgrows the cap, this is the query to index —
-// see CHAT-BANNER.md, server load.)
+// Recent: live public notes, newest first, at most limit. Public lines
+// newest first by created_at is the composite index in index.yaml; the
+// ones already expired (not yet purged) are dropped here, so a page can
+// come back a little short of limit.
 func (s *DatastoreStore) Recent(ctx context.Context, now time.Time, limit int) ([]*Note, error) {
 	var ns []*Note
 	keys, err := s.DB.GetAll(ctx, datastore.NewQuery(noteKind).
-		FilterField("expires_at", ">", now).Limit(limit), &ns)
+		FilterField("public", "=", true).Order("-created_at").Limit(limit), &ns)
 	if err != nil {
 		if _, ok := err.(*datastore.ErrFieldMismatch); !ok {
 			return nil, err
 		}
 	}
+	var out []*Note
 	for i, n := range ns {
 		n.ID = keys[i].Name
+		if n.ExpiresAt.After(now) {
+			out = append(out, n)
+		}
 	}
-	sortNotesNewest(ns)
-	return ns, nil
+	return out, nil
 }
 
 func (s *MemoryStore) Recent(_ context.Context, now time.Time, limit int) ([]*Note, error) {
@@ -360,7 +364,7 @@ func (s *MemoryStore) Recent(_ context.Context, now time.Time, limit int) ([]*No
 	defer s.mu.Unlock()
 	var out []*Note
 	for _, n := range s.notes {
-		if n.ExpiresAt.After(now) {
+		if n.Public && n.ExpiresAt.After(now) {
 			c := n
 			out = append(out, &c)
 		}
@@ -373,5 +377,5 @@ func (s *MemoryStore) Recent(_ context.Context, now time.Time, limit int) ([]*No
 }
 
 func sortNotesNewest(ns []*Note) {
-	slices.SortFunc(ns, func(a, b *Note) int { return b.At.Compare(a.At) })
+	slices.SortFunc(ns, func(a, b *Note) int { return b.CreatedAt.Compare(a.CreatedAt) })
 }

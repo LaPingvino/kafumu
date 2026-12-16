@@ -25,10 +25,14 @@ type noteRow struct {
 	Subj []string  `json:"subj,omitempty"`
 	Recv time.Time `json:"recv,omitempty"`
 	Src  string    `json:"src,omitempty"`
+	// Public: the banner may show it (oln.Note.MarkIndexed); rows
+	// written before it existed lack it and stay out of the banner.
+	Public bool `json:"public,omitempty"`
 }
 
 func (s *Notes) Put(ctx context.Context, n *oln.Note) error {
-	b, err := json.Marshal(noteRow{Note: *n, Asks: n.Asks, Pair: n.Pair, Re: n.Re, Subj: n.Subj, Recv: n.Recv, Src: n.Src})
+	n.MarkIndexed()
+	b, err := json.Marshal(noteRow{Note: *n, Asks: n.Asks, Pair: n.Pair, Re: n.Re, Subj: n.Subj, Recv: n.Recv, Src: n.Src, Public: n.Public})
 	if err != nil {
 		return err
 	}
@@ -55,6 +59,7 @@ func scanNotes(rows *sql.Rows) ([]*oln.Note, error) {
 		}
 		n := r.Note
 		n.Asks, n.Pair, n.Re, n.Subj, n.Recv, n.Src = r.Asks, r.Pair, r.Re, r.Subj, r.Recv, r.Src
+		n.Public, n.CreatedAt = r.Public, n.At
 		out = append(out, &n)
 	}
 	return out, rows.Err()
@@ -190,11 +195,13 @@ func (s *Notes) ByPrefix(ctx context.Context, prefix string) ([]*oln.Note, error
 	return scanNotes(rows)
 }
 
-// Recent: live notes, newest first (expires_at is indexed; the JSON
-// payload carries the claimed time the sort wants).
+// Recent: live public notes, newest first (expires_at is indexed; the
+// JSON payload carries the public mark and the claimed time the sort
+// wants: a self-hosted node's table is small).
 func (s *Notes) Recent(ctx context.Context, now time.Time, limit int) ([]*oln.Note, error) {
 	rows, err := s.DB.QueryContext(ctx,
-		`SELECT data FROM notes WHERE expires_at > ? ORDER BY json_extract(data, '$.at') DESC LIMIT ?`,
+		`SELECT data FROM notes WHERE expires_at > ? AND json_extract(data, '$.public') = 1
+		 ORDER BY json_extract(data, '$.at') DESC LIMIT ?`,
 		now.Unix(), limit)
 	if err != nil {
 		return nil, err

@@ -112,6 +112,19 @@ type Note struct {
 	// SrcNet: a keyed hash of the adder's IPv4 address or IPv6 /64 (never the
 	// address), so a report can stop that network from adding sources (81c2).
 	SrcNet string `datastore:"src_net,noindex" json:"-"`
+	// Public: a line the constant conversation may show (no pair, no
+	// #feed source, v2 work); CreatedAt: its claimed time, indexed. The
+	// banner asks for public lines newest first (Store.Recent); set by
+	// MarkIndexed in every store's Put. Lines stored before these existed
+	// lack them and stay out of the banner until they expire (≤7 days).
+	Public    bool      `datastore:"public" json:"-"`
+	CreatedAt time.Time `datastore:"created_at" json:"-"`
+}
+
+// MarkIndexed sets the fields stores index for the banner query.
+func (n *Note) MarkIndexed() {
+	n.Public = n.Pair == "" && !IsSource(n) && strings.HasPrefix(n.Raw, "v2;")
+	n.CreatedAt = n.At
 }
 
 // Proof of work, v2 (memory-hard, so a GPU gains little over a phone):
@@ -309,8 +322,8 @@ type Store interface {
 	ByPrefix(ctx context.Context, prefix string) ([]*Note, error)
 	// SourcesBy returns the live source lines (#feed) an account added.
 	SourcesBy(ctx context.Context, src string, now time.Time) ([]*Note, error)
-	// Recent returns up to limit live notes, newest first (the banner
-	// stream scans these; private/source lines are filtered by caller).
+	// Recent returns up to limit live public notes (Note.Public), newest
+	// first by their claimed time: the banner stream scans these.
 	Recent(ctx context.Context, now time.Time, limit int) ([]*Note, error)
 }
 

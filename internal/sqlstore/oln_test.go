@@ -66,3 +66,35 @@ func TestNotesOnSQLite(t *testing.T) {
 		t.Fatalf("after reopen and hide = %+v", got)
 	}
 }
+
+// Recent on SQLite: the same lines as the memory store, the same answer.
+func TestNotesRecentPublic(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "r.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, now := context.Background(), time.Now().UTC()
+	st := &Notes{DB: db}
+	live := now.Add(time.Hour)
+	for _, n := range []*oln.Note{
+		{ID: "old", Raw: "v2;x", Cell: "8ccgmw", At: now.Add(-30 * time.Minute), ExpiresAt: live},
+		{ID: "new", Raw: "v2;x", Cell: "8ccgmw", At: now.Add(-1 * time.Minute), ExpiresAt: live},
+		{ID: "pair", Raw: "v2;x", Pair: "p0123456789abcdef0123456789abcdef", At: now, ExpiresAt: now.Add(oln.PairTTL)},
+		{ID: "feed", Raw: "v2;x", Cell: "8ccgmw", Tags: []string{"feed"}, At: now, ExpiresAt: live},
+	} {
+		if err := st.Put(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.Recent(ctx, now, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, n := range got {
+		ids = append(ids, n.ID)
+	}
+	if len(ids) != 2 || ids[0] != "new" || ids[1] != "old" {
+		t.Errorf("recent = %v, want [new old]", ids)
+	}
+}
