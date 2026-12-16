@@ -1134,7 +1134,7 @@
     if ((n.tags || []).indexOf("feed") >= 0) meta.appendChild(document.createTextNode("📰 " + tr("source_label") + " · ")); // a source (81c)
     meta.appendChild(document.createTextNode((n.author ? "@" + n.author + " ✓ · " : "") + (opts.forYou ? "★ " + tr("ask_for_you") + " · " : "") + ago(n.at) + " · ⚡" + n.bits + " · " +
       tr("oln_left", { h: left < 1 ? "<1" : Math.round(left) }) + (n.via ? " · ↪ " + n.via.replace(/^https?:\/\//, "") : "") +
-      (n.tags || []).filter(function (t) { return !/^(geo|re[0-9a-f]{10}$|ask$|rk[ab][0-9a-f]{33}$|wd[0-9a-f]{16}$)/.test(t); }).map(function (t) { return " " + tagText(t); }).join("")));
+      (n.tags || []).filter(function (t) { return !/^(geo|re:?[0-9a-f]{10}$|ask$|rk[ab]:?[0-9a-f]{33}$|wd:?[0-9a-f]{16}$|nick:)/.test(t); }).map(function (t) { return " " + tagText(t); }).join("")));
     if (n.id) { // its own address, in plain sight (Joop: no way to find it); long-press or right-click to copy
       var pl = document.createElement("a");
       pl.href = "/n/" + n.id; pl.className = "permalink"; pl.textContent = " 🔗"; pl.title = tr("copy_link"); pl.setAttribute("aria-label", tr("copy_link"));
@@ -1260,7 +1260,7 @@
     Promise.all(calls).then(function (lists) {
       var got = {};
       lists.forEach(function (ns) { ns.forEach(function (n) {
-        (n.tags || []).forEach(function (t) { var m = /^re([0-9a-f]{10})$/.exec(t); if (m) (got[m[1]] = got[m[1]] || []).push(n); });
+        (n.tags || []).forEach(function (t) { var m = /^re:?([0-9a-f]{10})$/.exec(t); if (m) (got[m[1]] = got[m[1]] || []).push(n); });
       }); });
       ids.forEach(function (rid) { // keep your own until the server's (cached) answer has them
         var mine = (fetchedRe[rid] || []).filter(function (n) { return n.mine; });
@@ -1729,10 +1729,10 @@
       (me.langs || []).forEach(function (l) { mine["lang" + l.split("/")[0]] = true; });
       var replies = {};
       notes.forEach(function (n) {
-        (n.tags || []).forEach(function (t) { var r = /^re([0-9a-f]{10})$/.exec(t); if (r) (replies[r[1]] = replies[r[1]] || []).push(n); });
+        (n.tags || []).forEach(function (t) { var r = /^re:?([0-9a-f]{10})$/.exec(t); if (r) (replies[r[1]] = replies[r[1]] || []).push(n); });
       });
       olnReplies = replies;
-      var isReply = function (n) { return !linkOf(n) && (n.tags || []).some(function (t) { return /^re[0-9a-f]{10}$/.test(t); }); };
+      var isReply = function (n) { return !linkOf(n) && (n.tags || []).some(function (t) { return /^re:?[0-9a-f]{10}$/.test(t); }); };
       var isAsk = function (n) { return (n.tags || []).indexOf("ask") >= 0; };
       var forYou = function (n) { return isAsk(n) && (n.tags || []).some(function (t) { return t !== "ask" && mine[t]; }); };
       // Sources (81j) aren't messages: each is a compact head of its own news.

@@ -42,7 +42,7 @@
         out.push({ kind: "meetup", k: "📅 " + (today ? tr("screen_today") : tr("screen_week")), title: m.title, text: m.venue || "", meta: when(m.start), full: [m.venue, m.text].filter(Boolean).join("\n\n"), link: location.origin + "/meetups/" + m.id });
       });
     (b.notes || []).filter(function (n) { // not reactions (a kept link line is a line), not coffee codes
-      return (/https?:\/\//.test(n.text) || !(n.tags || []).some(function (t) { return /^re[0-9a-f]{10}$/.test(t); })) && !/\/c#v1\./.test(n.text); })
+      return (/https?:\/\//.test(n.text) || !(n.tags || []).some(function (t) { return /^re:?[0-9a-f]{10}$/.test(t); })) && !/\/c#v1\./.test(n.text); })
       .forEach(function (n) { out.push({ kind: "note", k: "💬", title: firstLine(noLinks(n.text)), text: noLinks(n.text.split("\n").slice(1).join(" ")), meta: (n.author ? "@" + n.author + " · " : "") + when(n.at), full: noLinks(n.text), link: location.origin + "/n/" + n.id }); });
     (b.news || []).forEach(function (it) { out.push({ kind: "news", k: "📰 " + it.host, title: it.title, text: it.text || "", meta: when(it.at), full: it.text || "", link: it.link }); });
     (b.posts || []).filter(function (p) { return !p.bot && !(p.labels || []).length; }).slice(0, 12)

@@ -181,7 +181,7 @@
       (b.meetups || []).filter(function (m) { return new Date(m.end || m.start).getTime() > now; }).slice(0, 3).forEach(function (m) {
         row(nu, "/meetups/" + encodeURIComponent(m.id), "📅", short(m.title, 70), [when(m.start, true), m.venue, m.going ? tr("start_going_n", { n: m.going }) : ""].filter(Boolean).join(" · ")); n++;
       });
-      (b.notes || []).filter(function (x) { return !(x.tags || []).some(function (t) { return /^re[0-9a-f]{10}$/.test(t); }); })
+      (b.notes || []).filter(function (x) { return !(x.tags || []).some(function (t) { return /^re:?[0-9a-f]{10}$/.test(t); }); })
         .sort(function (a, c) { return new Date(c.at) - new Date(a.at); }).slice(0, 5 - n).forEach(function (x) {
           row(nu, "/?cell=" + last + "#re-" + String(x.id).slice(0, 10), "💬", short(String(x.text).split("\n")[0], 90), when(x.at)); n++;
         });
