@@ -128,8 +128,8 @@ func buildApp() *app {
 	pusher := &push.Service{Store: pushStore, Contact: cfg.Origin, Text: func(l string) string { return locale.T(l, "push.signal") }}
 	mailbox.OnAppend = pusher.Notify
 	pusher.MsgText = func(l string) string { return locale.T(l, "push.message") }
-	notes.OnPair = pusher.Notify // chat lines and answers wake their reader too (77f)
-	notes.OnRoom = pusher.Notify // public room lines wake away watchers (ticket #45)
+	notes.OnPair = pusher.Notify     // chat lines and answers wake their reader too (77f)
+	notes.OnRoom = pusher.NotifyMany // public room lines wake away watchers, once each (ticket #45)
 	prices := box.NewPrices(db)
 	mailbox.Price = prices.Price
 	accounts.Prices = prices

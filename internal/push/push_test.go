@@ -57,3 +57,36 @@ func TestSubscribeAndNotify(t *testing.T) {
 		t.Error("gone subscription not removed")
 	}
 }
+
+// A line in several rooms a device watches is one push to it, and the
+// device that posted it hears nothing.
+func TestNotifyManyOncePerDevice(t *testing.T) {
+	st := NewMemoryStore()
+	fc := &fakeClient{status: 201}
+	s := &Service{Store: st, Contact: "https://kafumu.test", Client: fc}
+	rA, rB := "r"+strings.Repeat("1", 32), "r"+strings.Repeat("2", 32)
+	subscribe := func(endpoint string, boxes ...string) {
+		key, _ := ecdh.P256().GenerateKey(rand.Reader)
+		auth := make([]byte, 16)
+		rand.Read(auth)
+		body := `{"subscription":{"endpoint":"` + endpoint + `","keys":{"p256dh":"` +
+			base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()) + `","auth":"` + base64.RawURLEncoding.EncodeToString(auth) +
+			`"}},"boxes":["` + strings.Join(boxes, `","`) + `"]}`
+		w := httptest.NewRecorder()
+		s.Subscribe(w, httptest.NewRequest("POST", "/api/push/subscribe", strings.NewReader(body)))
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("subscribe: %d", w.Code)
+		}
+	}
+	subscribe("https://push.example/both", rA, rB)
+	subscribe("https://push.example/poster", rA, rB)
+	subscribe("https://push.example/one", rB)
+	s.NotifyMany(context.Background(), []string{rA, rB}, DeviceID("https://push.example/poster"))
+	got := map[string]int{}
+	for _, r := range fc.reqs {
+		got[r.URL.String()]++
+	}
+	if len(fc.reqs) != 2 || got["https://push.example/both"] != 1 || got["https://push.example/one"] != 1 {
+		t.Errorf("pushes = %v, want one each to both and one, none to the poster", got)
+	}
+}

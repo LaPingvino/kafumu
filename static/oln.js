@@ -28,10 +28,30 @@
   // (402), it mines again with one more bit, up to twice.
   // asMe: post under your name (signed in, named); otherwise anonymous,
   // without cookies.
+  // deviceID: this browser's push subscription id (hex SHA-256 of its
+  // endpoint, as the server's push.DeviceID), "" without one. Sent with a
+  // post so the line does not wake the device that said it; the server
+  // only compares it, it keeps nothing.
+  function deviceID() {
+    try {
+      if (!navigator.serviceWorker || !crypto.subtle) return Promise.resolve("");
+      return navigator.serviceWorker.getRegistration().then(function (reg) {
+        return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
+      }).then(function (sub) {
+        if (!sub) return "";
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint)).then(function (h) {
+          return Array.prototype.map.call(new Uint8Array(h), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+        });
+      }).catch(function () { return ""; });
+    } catch (e) { return Promise.resolve(""); }
+  }
+
   function post(text, keywords, bits, onProgress, tries, asMe) {
     tries = tries || 0;
-    return mine(text, keywords, bits, onProgress).then(function (m) {
-      var opts = asMe ? { method: "POST", body: m.raw, credentials: "same-origin", headers: { "X-Kafumu-As": "1" } } : { method: "POST", body: m.raw, credentials: "omit" };
+    return Promise.all([mine(text, keywords, bits, onProgress), deviceID()]).then(function (got) {
+      var m = got[0], headers = asMe ? { "X-Kafumu-As": "1" } : {};
+      if (got[1]) headers["X-Kafumu-Device"] = got[1];
+      var opts = asMe ? { method: "POST", body: m.raw, credentials: "same-origin", headers: headers } : { method: "POST", body: m.raw, credentials: "omit", headers: headers };
       return fetch("/api/oln", opts).then(function (r) {
         // 402: mine again at what the node asks (busier area, or a repeat).
         if (r.status === 402 && tries < 2) return r.json().then(function (j) { return post(text, keywords, Math.max(bits + 1, j.need || 0), onProgress, tries + 1, asMe); });

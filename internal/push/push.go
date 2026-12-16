@@ -58,6 +58,13 @@ func subID(endpoint string) string {
 	return hex.EncodeToString(h[:])
 }
 
+// DeviceID is a subscription's id: the hex SHA-256 of its endpoint. A
+// device that posts says it (X-Kafumu-Device) so its own line does not
+// wake it; oln.js computes the same from its push subscription.
+func DeviceID(endpoint string) string { return subID(endpoint) }
+
+var deviceRE = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 // DatastoreStore keeps subscriptions in Datastore; the VAPID private key
 // is generated on the server and stored there, never in the repository.
 type DatastoreStore struct{ DB *datastore.Client }
@@ -77,8 +84,14 @@ func (s *DatastoreStore) Delete(ctx context.Context, endpoint string) error {
 }
 
 func (s *DatastoreStore) ForBox(ctx context.Context, box string) ([]*Sub, error) {
+	// A mailbox or a pair has a device or two; a public room can have
+	// many watchers, each of whom should hear it.
+	limit := 5
+	if strings.HasPrefix(box, "r") {
+		limit = 1000
+	}
 	var subs []*Sub
-	_, err := s.DB.GetAll(ctx, datastore.NewQuery(subKind).FilterField("boxes", "=", box).Limit(5), &subs)
+	_, err := s.DB.GetAll(ctx, datastore.NewQuery(subKind).FilterField("boxes", "=", box).Limit(limit), &subs)
 	return subs, err
 }
 
@@ -182,8 +195,38 @@ type Service struct {
 
 // Notify wakes every device watching box. Gone subscriptions are removed.
 func (s *Service) Notify(ctx context.Context, box string) {
-	subs, err := s.Store.ForBox(ctx, box)
-	if err != nil || len(subs) == 0 {
+	s.NotifyMany(ctx, []string{box}, "")
+}
+
+// NotifyMany wakes every device watching any of boxes once (a line in
+// several rooms a device follows is one push, named by the first box it
+// watches), except the device whose id is exclude (the one that posted
+// it: DeviceID; "" or not an id excludes none).
+func (s *Service) NotifyMany(ctx context.Context, boxes []string, exclude string) {
+	if !deviceRE.MatchString(exclude) {
+		exclude = ""
+	}
+	type hit struct {
+		sub *Sub
+		box string
+	}
+	var hits []hit
+	seen := map[string]bool{}
+	for _, box := range boxes {
+		subs, err := s.Store.ForBox(ctx, box)
+		if err != nil {
+			continue
+		}
+		for _, sub := range subs {
+			id := subID(sub.Endpoint)
+			if seen[id] || id == exclude {
+				continue
+			}
+			seen[id] = true
+			hits = append(hits, hit{sub, box})
+		}
+	}
+	if len(hits) == 0 {
 		return
 	}
 	priv, pub, err := s.Store.Keys(ctx)
@@ -191,38 +234,43 @@ func (s *Service) Notify(ctx context.Context, box string) {
 		log.Printf("push: keys: %v", err)
 		return
 	}
-	// The payload (encrypted to the device) names the box, so the device can
-	// say who and what from its own labels (83d); the text is the fallback.
-	for _, sub := range subs {
-		text, url := "☕", "/contacts"
-		if s.Text != nil {
-			text = s.Text(sub.Lang)
+	for _, h := range hits {
+		s.send(ctx, h.sub, h.box, priv, pub)
+	}
+}
+
+// send pushes one signal about box to sub. The payload (encrypted to the
+// device) names the box, so the device can say who and what from its own
+// labels (83d); the text is the fallback.
+func (s *Service) send(ctx context.Context, sub *Sub, box, priv, pub string) {
+	text, url := "☕", "/contacts"
+	if s.Text != nil {
+		text = s.Text(sub.Lang)
+	}
+	if strings.HasPrefix(box, "p") { // a chat line or an answer: Activity has it
+		url = "/activity"
+		if s.MsgText != nil {
+			text = s.MsgText(sub.Lang)
 		}
-		if strings.HasPrefix(box, "p") { // a chat line or an answer: Activity has it
-			url = "/activity"
-			if s.MsgText != nil {
-				text = s.MsgText(sub.Lang)
-			}
+	}
+	if strings.HasPrefix(box, "r") { // a public room line (ticket #45)
+		url = "/#chat"
+		if s.MsgText != nil {
+			text = s.MsgText(sub.Lang)
 		}
-		if strings.HasPrefix(box, "r") { // a public room line (ticket #45)
-			url = "/#chat"
-			if s.MsgText != nil {
-				text = s.MsgText(sub.Lang)
-			}
-		}
-		payload, _ := json.Marshal(map[string]string{"t": "signal", "text": text, "url": url, "box": box})
-		resp, err := webpush.SendNotificationWithContext(ctx, payload,
-			&webpush.Subscription{Endpoint: sub.Endpoint, Keys: webpush.Keys{Auth: sub.Auth, P256dh: sub.P256dh}},
-			&webpush.Options{HTTPClient: s.Client, Subscriber: s.Contact, VAPIDPublicKey: pub, VAPIDPrivateKey: priv,
-				TTL: 24 * 3600, Urgency: webpush.UrgencyHigh, Topic: "kafumu-signal"})
-		if err != nil {
-			log.Printf("push: send: %v", err)
-			continue
-		}
-		resp.Body.Close()
-		if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound {
-			_ = s.Store.Delete(ctx, sub.Endpoint)
-		}
+	}
+	payload, _ := json.Marshal(map[string]string{"t": "signal", "text": text, "url": url, "box": box})
+	resp, err := webpush.SendNotificationWithContext(ctx, payload,
+		&webpush.Subscription{Endpoint: sub.Endpoint, Keys: webpush.Keys{Auth: sub.Auth, P256dh: sub.P256dh}},
+		&webpush.Options{HTTPClient: s.Client, Subscriber: s.Contact, VAPIDPublicKey: pub, VAPIDPrivateKey: priv,
+			TTL: 24 * 3600, Urgency: webpush.UrgencyHigh, Topic: "kafumu-signal"})
+	if err != nil {
+		log.Printf("push: send: %v", err)
+		return
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound {
+		_ = s.Store.Delete(ctx, sub.Endpoint)
 	}
 }
 

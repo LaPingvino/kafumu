@@ -745,12 +745,18 @@ func TestKeepSource(t *testing.T) {
 func TestOnRoom(t *testing.T) {
 	s := NewService(NewMemoryStore())
 	var woke []string
-	s.OnRoom = func(_ context.Context, watch string) { woke = append(woke, watch) }
+	calls, device := 0, ""
+	s.OnRoom = func(_ context.Context, watches []string, dev string) { calls++; woke, device = watches, dev }
 	raw := mine(BaseBits, time.Now().UTC(), "Saluton mondo!", "#everywhere #geo8ccgmw #esperanto")
 	w := httptest.NewRecorder()
-	s.HandlePost(w, httptest.NewRequest("POST", "/api/oln", strings.NewReader(raw)))
+	req := httptest.NewRequest("POST", "/api/oln", strings.NewReader(raw))
+	req.Header.Set("X-Kafumu-Device", strings.Repeat("ab", 32))
+	s.HandlePost(w, req)
 	if w.Code != 200 {
 		t.Fatalf("post: %d %s", w.Code, w.Body)
+	}
+	if calls != 1 || device != strings.Repeat("ab", 32) {
+		t.Fatalf("OnRoom called %d times, device %q: want once, with the poster's device", calls, device)
 	}
 	want := map[string]bool{RoomWatchID("#esperanto"): true, RoomWatchID("geo:8ccgmw"): true, RoomWatchID("everywhere"): true}
 	if len(woke) != len(want) {

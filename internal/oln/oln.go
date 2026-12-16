@@ -642,13 +642,15 @@ type Service struct {
 	// OnPair, if set, runs after a private message lands (chat line or
 	// answer), with its pair tag, to wake whoever watches it (77f).
 	OnPair func(ctx context.Context, tag string)
-	// OnRoom, if set, runs after a public chat line lands, once per
-	// room watch id it belongs to (ticket #45): subject rooms, its
-	// exact place cell, and the comment thread it answers. Devices
-	// that opted into away notifications watch those hashed ids, so
-	// a line in #esperanto wakes them while they are in another app.
-	// #everywhere is never a room watch: the firehose must not buzz.
-	OnRoom func(ctx context.Context, watch string)
+	// OnRoom, if set, runs once after a public chat line lands, with
+	// every room watch id it belongs to (ticket #45: subject rooms, its
+	// exact place cell, the comment thread it answers, and everywhere,
+	// which only opted-in devices watch) and the posting device's id
+	// (X-Kafumu-Device, may be empty). Devices that opted into away
+	// notifications watch those hashed ids, so a line in #esperanto
+	// wakes them while they are in another app: once per device, never
+	// the device that said it.
+	OnRoom func(ctx context.Context, watches []string, device string)
 	Store  Store
 	Now    func() time.Time
 

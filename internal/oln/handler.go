@@ -51,8 +51,8 @@ func (s *Service) HandlePost(w http.ResponseWriter, r *http.Request) {
 			s.OnPair(r.Context(), n.Pair)
 		}
 		if s.OnRoom != nil {
-			for _, watch := range RoomWatches(n) {
-				s.OnRoom(r.Context(), watch)
+			if watches := RoomWatches(n); len(watches) > 0 {
+				s.OnRoom(r.Context(), watches, r.Header.Get("X-Kafumu-Device"))
 			}
 		}
 		json.NewEncoder(w).Encode(n)
