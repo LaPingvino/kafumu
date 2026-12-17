@@ -855,6 +855,8 @@
   "about.coffee_title": "Helyi pénz",
   "about.coffee": "A CoffeeBucks (K$) olyan pénz, amelyet egymást ismerő emberek csoportjai közösen vezetnek: minden tag minden nap ugyanannyi osztalékot kap, az összekapcsolt csoportok pedig a fizetésekkel mozgó árfolyamon fizethetnek egymásnak. A LiquidityPub nyílt protokollon fut: nincs blokklánc, és nincs cég középen.",
   "coffee.leave_link": "Kilépés ebből a csoportból",
+  "coffee.node_link": "Identitásdokumentum",
+  "coffee.node_test": "Csomópont tesztelése",
   "coffee.leave_title": "Kilépés: {group}",
   "coffee.leave_explain": "Itt már nem kapsz osztalékot. Mi legyen a {amount} K$-oddal?",
   "coffee.leave_explain0": "Itt már nem kapsz osztalékot.",

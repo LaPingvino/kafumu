@@ -52,6 +52,7 @@
           <label>{{t $.Lang "coffee.rename_symbol"}}<input name="symbol" maxlength="5" placeholder="{{.Sym}}"></label>
           <button type="submit" class="pill-sm">{{t $.Lang "coffee.rename_go"}}</button>
           <p class="dim small">{{t $.Lang "coffee.rename_note"}}</p></form></details>
+      <p class="dim small">🌐 <a href="https://kafumu.com/lp/g/{{.Gid}}/.well-known/liquiditypub" target="_blank" rel="noopener">{{t $.Lang "coffee.node_link"}}</a> · <a href="https://lapingvino.github.io/liquiditypub/tester.html?node=https%3A%2F%2Fkafumu.com%2Flp%2Fg%2F{{.Gid}}" target="_blank" rel="noopener">{{t $.Lang "coffee.node_test"}}</a></p>
       <p class="small"><a href="/coffee/leave?g={{.Gid}}" class="dim">{{t $.Lang "coffee.leave_link"}}</a></p>
       <p class="dim small coffee-status" role="status"></p>
     </li>{{end}}

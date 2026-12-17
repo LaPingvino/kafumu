@@ -855,6 +855,8 @@
   "about.coffee_title": "地域通貨",
   "about.coffee": "CoffeeBucks（K$）は、知り合い同士のグループが一緒に管理するお金です。メンバーは毎日同じ配当を受け取り、つながったグループ同士は支払いに応じて動くレートで支払い合えます。オープンなプロトコル LiquidityPub で動いており、ブロックチェーンも、間に入る企業もありません。",
   "coffee.leave_link": "このグループを抜ける",
+  "coffee.node_link": "身元ドキュメント",
+  "coffee.node_test": "このノードをテスト",
   "coffee.leave_title": "{group} を抜ける",
   "coffee.leave_explain": "ここでは配当を受け取れなくなります。{amount} K$ はどうしますか？",
   "coffee.leave_explain0": "ここでは配当を受け取れなくなります。",

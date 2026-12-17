@@ -855,6 +855,8 @@
   "about.coffee_title": "Uma moeda local",
   "about.coffee": "CoffeeBucks (K$) é dinheiro que grupos de pessoas que se conhecem mantêm em conjunto: cada membro recebe o mesmo dividendo todos os dias, e grupos ligados podem pagar-se a um câmbio que se move com os pagamentos. Funciona sobre o LiquidityPub, um protocolo aberto: sem blockchain e sem nenhuma empresa pelo meio.",
   "coffee.leave_link": "Sair deste grupo",
+  "coffee.node_link": "Documento de identidade",
+  "coffee.node_test": "Testar este nó",
   "coffee.leave_title": "Sair de {group}",
   "coffee.leave_explain": "Deixas de receber o dividendo aqui. O que acontece aos teus {amount} K$?",
   "coffee.leave_explain0": "Deixas de receber o dividendo aqui.",

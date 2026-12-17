@@ -855,6 +855,8 @@
   "about.coffee_title": "En lokal valuta",
   "about.coffee": "CoffeeBucks (K$) är pengar som grupper av folk som känner varandra håller ihop: varje medlem får samma utdelning varje dag, och sammankopplade grupper kan betala varandra till en kurs som rör sig med betalningarna. Det körs på LiquidityPub, ett öppet protokoll: ingen blockkedja och inget företag emellan.",
   "coffee.leave_link": "Lämna den här gruppen",
+  "coffee.node_link": "Identitetsdokument",
+  "coffee.node_test": "Testa den här noden",
   "coffee.leave_title": "Lämna {group}",
   "coffee.leave_explain": "Du får ingen utdelning här längre. Vad ska hända med dina {amount} K$?",
   "coffee.leave_explain0": "Du får ingen utdelning här längre.",

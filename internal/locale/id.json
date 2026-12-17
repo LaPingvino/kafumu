@@ -855,6 +855,8 @@
   "about.coffee_title": "Mata uang lokal",
   "about.coffee": "CoffeeBucks (K$) adalah uang yang dikelola bersama oleh kelompok orang yang saling kenal: setiap anggota mendapat dividen yang sama setiap hari, dan grup yang terhubung bisa saling membayar dengan kurs yang bergerak mengikuti pembayaran. Berjalan di LiquidityPub, protokol terbuka: tanpa blockchain dan tanpa perusahaan di tengah.",
   "coffee.leave_link": "Keluar dari grup ini",
+  "coffee.node_link": "Dokumen identitas",
+  "coffee.node_test": "Uji node ini",
   "coffee.leave_title": "Keluar dari {group}",
   "coffee.leave_explain": "Kamu tidak lagi menerima dividen di sini. Bagaimana dengan {amount} K$-mu?",
   "coffee.leave_explain0": "Kamu tidak lagi menerima dividen di sini.",

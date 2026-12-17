@@ -855,6 +855,8 @@
   "about.coffee_title": "Místní měna",
   "about.coffee": "CoffeeBucks (K$) jsou peníze, které spolu vedou skupiny lidí, kteří se znají: každý člen dostává každý den stejnou dividendu a propojené skupiny si mohou platit za kurz, který se hýbe s platbami. Běží na LiquidityPub, otevřeném protokolu: žádný blockchain a žádná firma uprostřed.",
   "coffee.leave_link": "Opustit tuto skupinu",
+  "coffee.node_link": "Doklad totožnosti",
+  "coffee.node_test": "Otestovat tento uzel",
   "coffee.leave_title": "Opustit {group}",
   "coffee.leave_explain": "Tady už nebudeš dostávat dividendu. Co se stane s tvými {amount} K$?",
   "coffee.leave_explain0": "Tady už nebudeš dostávat dividendu.",

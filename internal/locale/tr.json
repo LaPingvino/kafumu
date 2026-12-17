@@ -855,6 +855,8 @@
   "about.coffee_title": "Yerel bir para",
   "about.coffee": "CoffeeBucks (K$), birbirini tanıyan insan gruplarının birlikte tuttuğu paradır: her üye her gün aynı kâr payını alır ve bağlantılı gruplar, ödemelerle değişen bir kurdan birbirine ödeme yapabilir. LiquidityPub adlı açık bir protokol üzerinde çalışır: blokzincir yok, arada şirket yok.",
   "coffee.leave_link": "Bu gruptan ayrıl",
+  "coffee.node_link": "Kimlik belgesi",
+  "coffee.node_test": "Bu düğümü test et",
   "coffee.leave_title": "{group} grubundan ayrıl",
   "coffee.leave_explain": "Burada artık kâr payı almayacaksın. {amount} K$'ına ne olsun?",
   "coffee.leave_explain0": "Burada artık kâr payı almayacaksın.",

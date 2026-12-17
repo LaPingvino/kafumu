@@ -855,6 +855,8 @@
   "about.coffee_title": "지역 화폐",
   "about.coffee": "CoffeeBucks(K$)는 서로 아는 사람들의 그룹이 함께 관리하는 돈이에요. 모든 회원이 매일 같은 배당을 받고, 연결된 그룹끼리는 지불에 따라 움직이는 환율로 서로 지불할 수 있어요. 개방형 프로토콜인 LiquidityPub 위에서 돌아가요. 블록체인도, 중간에 끼는 회사도 없어요.",
   "coffee.leave_link": "이 그룹 나가기",
+  "coffee.node_link": "신원 문서",
+  "coffee.node_test": "이 노드 테스트",
   "coffee.leave_title": "{group} 나가기",
   "coffee.leave_explain": "여기서는 더 이상 배당을 받지 않아요. {amount} K$는 어떻게 할까요?",
   "coffee.leave_explain0": "여기서는 더 이상 배당을 받지 않아요.",

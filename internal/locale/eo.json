@@ -855,6 +855,8 @@
   "about.coffee_title": "Loka mono",
   "about.coffee": "CoffeeBucks (K$) estas mono, kiun grupoj de homoj, kiuj konas unu la alian, tenas kune: ĉiu membro ricevas la saman dividendon ĉiutage, kaj ligitaj grupoj povas pagi unu al la alia laŭ kurzo, kiu moviĝas kun la pagoj. Ĝi funkcias per LiquidityPub, malferma protokolo: sen blokĉeno kaj sen firmao meze.",
   "coffee.leave_link": "Forlasi ĉi tiun grupon",
+  "coffee.node_link": "Identiga dokumento",
+  "coffee.node_test": "Testi ĉi tiun nodon",
   "coffee.leave_title": "Forlasi {group}",
   "coffee.leave_explain": "Vi ne plu ricevos la dividendon ĉi tie. Kio okazu al viaj {amount} K$?",
   "coffee.leave_explain0": "Vi ne plu ricevos la dividendon ĉi tie.",

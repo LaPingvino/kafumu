@@ -855,6 +855,8 @@
   "about.coffee_title": "O monedă locală",
   "about.coffee": "CoffeeBucks (K$) sunt bani pe care grupuri de oameni care se cunosc îi țin împreună: fiecare membru primește zilnic același dividend, iar grupurile legate își pot plăti la un curs care se mișcă odată cu plățile. Funcționează pe LiquidityPub, un protocol deschis: fără blockchain și fără vreo firmă la mijloc.",
   "coffee.leave_link": "Ieși din acest grup",
+  "coffee.node_link": "Document de identitate",
+  "coffee.node_test": "Testează acest nod",
   "coffee.leave_title": "Ieși din {group}",
   "coffee.leave_explain": "Aici nu mai primești dividendul. Ce se întâmplă cu cei {amount} K$ ai tăi?",
   "coffee.leave_explain0": "Aici nu mai primești dividendul.",

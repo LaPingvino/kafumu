@@ -855,6 +855,8 @@
   "about.coffee_title": "在地貨幣",
   "about.coffee": "CoffeeBucks（K$）是由彼此認識的人組成的群組共同管理的錢：每位成員每天獲得同樣的分紅，相互連結的群組可以按隨付款變動的匯率互相付款。它運行在開放協定 LiquidityPub 之上：沒有區塊鏈，也沒有夾在中間的公司。",
   "coffee.leave_link": "退出這個群組",
+  "coffee.node_link": "身份文件",
+  "coffee.node_test": "測試此節點",
   "coffee.leave_title": "退出 {group}",
   "coffee.leave_explain": "你在這裡將不再獲得分紅。你的 {amount} K$ 怎麼處理？",
   "coffee.leave_explain0": "你在這裡將不再獲得分紅。",
