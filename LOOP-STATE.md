@@ -1666,9 +1666,29 @@ Code in ~/liquiditypub is Joop's (github LaPingvino/liquiditypub): commit there 
       into the protocol tester (?node=<group base>, prefilled, auto-run). Strings coffee.node_link /
       coffee.node_test x 24. Joop waived the test-deploy device check and had it pushed live directly;
       gates: locale + handler tests, full go test ./... green. Main 620f38b (tree = 7f70fa0).
+- [x] Node-to-node bureaucracy, done + deployed 2026-12-18 (Joop: "iterate adding all that's missing" after the
+      node-to-node audit): node v0.2.13 (LiquidityPub) — contact policy refuse/auto/manual with held proposals
+      (PendingProposals/ApproveProposal/RefuseProposal, persisted; PROTOCOL §6.1 note: acceptance MAY be
+      delayed, no wire change), AutoAcceptMaxSeed cap, UnlinkContact (refuses while an operation is in flight;
+      closing settles nothing — each side keeps its reserve; RetireReserve stays the gone-peer path). lp service
+      (version bureaucracy-20261218, 100%): groups federate externally — dual sender (in-process here, HTTP
+      otherwise), 5-min pulling + key refresh for every group, POST /lp/g/<gid>/lp/inbox (everything else stays
+      GET-only), root policy from env (live: LP_CONTACT_POLICY=manual, LP_MANUAL_SEED=100 K$); groups run
+      "manual" for outside proposals, and Host.Link approves internal proposals itself (the members' ask is the
+      approval — the link flow is unchanged). Admin: GET contacts, POST unlink, POST contact/open, GET/POST
+      proposals, GET export (a node's full snapshot = exit insurance). Kafumu: each group card's node section
+      shows its contacts with both reserves, held proposals with Approve/Refuse, an "link an external node"
+      form (base + seed), an unlink confirmation page that states the reserve semantics, and "Download node
+      state"; 27 strings x 24 (coffee.link_what's "no way to undo a link yet" corrected in all 24). Gates:
+      node/conformance full suites, gae workspace + GOWORK=off standalone, Kafumu go test ./... and
+      test/run.sh (SKIP_BROWSER=1) green; live: lpconform + tester headless 9/9 on kafumu.com, new admin
+      endpoints 401 without token. External federation proven between test nodes on the test mux / local HTTP
+      nodes only — no production groups, contacts or proposals were created.
 
 ## Open design questions for Joop (not built)
-- Unlinking, "pay without a link", weak links (Joop 2026-10-15): unlink by consent (reserve.adjust, both sides);
+- Unlinking by consent + reserve return, "pay without a link", weak links (Joop 2026-10-15): the operator
+  unlink above is the protocol's plain contact.close (reserves stay put); the consent-based variant below is
+  still open. Unlink by consent (reserve.adjust, both sides);
   "pay without link" = link, pay, unlink. Note: with today's protocol, unlinking means each group retires the
   reserve it holds for the other — so a link-pay-unlink would leave the payee's group having issued money to pay
   a stranger and keep nothing durable (a free loan from that group). Joop's guards: a weak link capped until N
