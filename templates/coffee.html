@@ -30,7 +30,7 @@
       {{if .Unavailable}}<p class="dim">{{t $.Lang "coffee.unavailable"}}</p>{{else}}
       <p class="coffee-balance"><strong>{{.Balance}} {{.Sym}}</strong>{{if .Days}} <span class="dim small">{{ts $.Lang "coffee.in_days" | replace "{n}" .Days}}</span>{{end}}</p>
       <p class="dim small">{{t $.Lang "coffee.dividend"}}: {{.UD}} {{.Sym}} · {{ts $.Lang "coffee.members" | replace "{n}" (print .Members)}}</p>{{end}}
-      {{if eq .Gid $.Focus}}{{with $.Msg}}<p class="coffee-msg{{if or (eq . "paid") (eq . "sent") (eq . "linked") (eq . "renamed") (eq . "asked") (eq . "accepted")}} ok{{else}} error{{end}}" role="status">{{if eq . "paid"}}✓ {{ts $.Lang "coffee.paid" | amount $.Amount $g.Sym | replace "{name}" $.To}}{{else if eq . "sent"}}✓ {{ts $.Lang "coffee.pay_sent" | amount $.Amount $g.Sym | replace "{name}" $.To}}{{else if eq . "linked"}}✓ {{t $.Lang "coffee.linked"}}{{else if eq . "renamed"}}✓ {{t $.Lang "coffee.renamed"}}{{else if eq . "asked"}}✓ {{ts $.Lang "coffee.asked" | amount $.Amount $g.Sym | replace "{name}" $.To}}{{else if eq . "accepted"}}✓ {{ts $.Lang "coffee.accepted" | amount $.Amount $g.Sym}}{{else if eq . "not_member"}}{{ts $.Lang "coffee.pay_not_member" | replace "{name}" $.To}}{{else}}{{t $.Lang (print "coffee.pay_" .)}}{{end}}</p>{{end}}{{end}}
+      {{if eq .Gid $.Focus}}{{with $.Msg}}<p class="coffee-msg{{if or (eq . "paid") (eq . "sent") (eq . "linked") (eq . "renamed") (eq . "asked") (eq . "accepted") (eq . "unlinked") (eq . "extlink_sent") (eq . "proposal_done")}} ok{{else}} error{{end}}" role="status">{{if eq . "paid"}}✓ {{ts $.Lang "coffee.paid" | amount $.Amount $g.Sym | replace "{name}" $.To}}{{else if eq . "sent"}}✓ {{ts $.Lang "coffee.pay_sent" | amount $.Amount $g.Sym | replace "{name}" $.To}}{{else if eq . "linked"}}✓ {{t $.Lang "coffee.linked"}}{{else if eq . "renamed"}}✓ {{t $.Lang "coffee.renamed"}}{{else if eq . "asked"}}✓ {{ts $.Lang "coffee.asked" | amount $.Amount $g.Sym | replace "{name}" $.To}}{{else if eq . "accepted"}}✓ {{ts $.Lang "coffee.accepted" | amount $.Amount $g.Sym}}{{else if eq . "unlinked"}}✓ {{t $.Lang "coffee.unlinked"}}{{else if eq . "extlink_sent"}}✓ {{t $.Lang "coffee.extlink_sent"}}{{else if eq . "proposal_done"}}✓ {{t $.Lang "coffee.proposal_done"}}{{else if eq . "extlink_error"}}{{t $.Lang "coffee.extlink_error"}}{{else if eq . "node_error"}}{{t $.Lang "coffee.node_error"}}{{else if eq . "not_member"}}{{ts $.Lang "coffee.pay_not_member" | replace "{name}" $.To}}{{else}}{{t $.Lang (print "coffee.pay_" .)}}{{end}}</p>{{end}}{{end}}
       {{if not .Unavailable}}<form method="post" action="/coffee/pay#g-{{.Gid}}" class="inline coffee-pay"><input type="hidden" name="g" value="{{.Gid}}">
         <input name="to" required placeholder="@name" aria-label="{{ts $.Lang "coffee.pay_to"}}" autocomplete="off" autocapitalize="off">
         <input name="amount" required inputmode="decimal" placeholder="0.00 {{.Sym}}" aria-label="{{ts $.Lang "coffee.pay_amount"}}" class="coffee-amount">
@@ -52,7 +52,25 @@
           <label>{{t $.Lang "coffee.rename_symbol"}}<input name="symbol" maxlength="5" placeholder="{{.Sym}}"></label>
           <button type="submit" class="pill-sm">{{t $.Lang "coffee.rename_go"}}</button>
           <p class="dim small">{{t $.Lang "coffee.rename_note"}}</p></form></details>
-      <p class="dim small">🌐 <a href="https://kafumu.com/lp/g/{{.Gid}}/.well-known/liquiditypub" target="_blank" rel="noopener">{{t $.Lang "coffee.node_link"}}</a> · <a href="https://lapingvino.github.io/liquiditypub/tester.html?node=https%3A%2F%2Fkafumu.com%2Flp%2Fg%2F{{.Gid}}" target="_blank" rel="noopener">{{t $.Lang "coffee.node_test"}}</a></p>
+      <details class="coffee-node"><summary class="dim small">🌐 {{t $.Lang "coffee.node_title"}}</summary>
+        <p class="dim small">🌐 <a href="https://kafumu.com/lp/g/{{.Gid}}/.well-known/liquiditypub" target="_blank" rel="noopener">{{t $.Lang "coffee.node_link"}}</a> · <a href="https://lapingvino.github.io/liquiditypub/tester.html?node=https%3A%2F%2Fkafumu.com%2Flp%2Fg%2F{{.Gid}}" target="_blank" rel="noopener">{{t $.Lang "coffee.node_test"}}</a> · <a href="/coffee/export?g={{.Gid}}">{{t $.Lang "coffee.export_link"}}</a></p>
+        {{with .Proposals}}<p class="small"><strong>{{t $.Lang "coffee.proposals_title"}}</strong></p>
+        {{range .}}<div class="card" style="padding:8px 16px 12px">
+          <p class="small">{{ts $.Lang "coffee.proposal_line" | amount .Amount $g.Sym | replace "{from}" .From}}{{with .Note}} — {{.}}{{end}}</p>
+          <div class="actions">
+            <form method="post" action="/coffee/proposals"><input type="hidden" name="g" value="{{$g.Gid}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="act" value="approve"><button type="submit" class="pill-sm suggested">{{t $.Lang "coffee.proposal_approve"}}</button></form>
+            <form method="post" action="/coffee/proposals"><input type="hidden" name="g" value="{{$g.Gid}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="act" value="refuse"><button type="submit" class="pill-sm">{{t $.Lang "coffee.proposal_refuse"}}</button></form>
+          </div></div>{{end}}{{end}}
+        {{with .Contacts}}<p class="small"><strong>{{t $.Lang "coffee.contacts_title"}}</strong></p>
+        <ul class="small">{{range .}}<li>{{.Label}} — {{t $.Lang "coffee.held_here"}}: {{.Ours}} {{$g.Sym}} · {{t $.Lang "coffee.held_there"}}: {{.Theirs}} · {{if .Closed}}{{t $.Lang "coffee.node_closed"}}{{else if .Active}}{{t $.Lang "coffee.node_active"}}{{else}}{{t $.Lang "coffee.node_pending"}}{{end}}{{if not .Closed}} · <a href="/coffee/unlink?g={{$g.Gid}}&peer={{.PeerBase}}">{{t $.Lang "coffee.unlink"}}</a>{{end}}</li>{{end}}</ul>{{end}}
+        <form method="post" action="/coffee/extlink" class="inline">
+          <input type="hidden" name="g" value="{{.Gid}}">
+          <input name="base" required placeholder="{{ts $.Lang "coffee.extlink_base"}}" aria-label="{{ts $.Lang "coffee.extlink_base"}}" autocomplete="off" autocapitalize="off">
+          <input name="seed" required inputmode="decimal" placeholder="0.00 {{.Sym}}" aria-label="{{ts $.Lang "coffee.extlink_seed"}}" class="coffee-amount">
+          <button type="submit" class="pill-sm">🔗 {{t $.Lang "coffee.extlink_go"}}</button>
+          <p class="dim small">{{t $.Lang "coffee.extlink_explain"}}</p>
+        </form>
+      </details>
       <p class="small"><a href="/coffee/leave?g={{.Gid}}" class="dim">{{t $.Lang "coffee.leave_link"}}</a></p>
       <p class="dim small coffee-status" role="status"></p>
     </li>{{end}}

@@ -29,6 +29,8 @@ type fakeLP struct {
 	left    []map[string]any
 	lastOne bool
 	renamed []map[string]any
+	// Node bureaucracy (98): static contacts/proposals, recorded actions.
+	nodeActs []map[string]any
 }
 
 func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +53,27 @@ func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch r.URL.Path {
+	case "/lp/admin/contacts":
+		json.NewEncoder(w).Encode([]map[string]any{
+			{"peer_base": "https://elsewhere.example", "active": true, "my_reserve_of_peer": 8000000, "peer_reserve_of_me": 5000000},
+			{"peer_base": "https://kafumu.test/lp/g/arnhem-x1", "gid": "arnhem-x1", "name": "Arnhem", "internal": true, "active": true, "my_reserve_of_peer": 100000000, "peer_reserve_of_me": 99000000},
+		})
+		return
+	case "/lp/admin/proposals":
+		json.NewEncoder(w).Encode([]map[string]any{
+			{"contact_id": "c9", "from_base": "https://faraway.example", "proposer_seed": 300000000, "note": "may we?", "received": "2026-12-18T00:00:00Z"},
+		})
+		return
+	case "/lp/admin/proposals/approve", "/lp/admin/proposals/refuse", "/lp/admin/unlink", "/lp/admin/contact/open":
+		raw["path"] = r.URL.Path
+		f.nodeActs = append(f.nodeActs, raw)
+		if r.URL.Path == "/lp/admin/contact/open" {
+			w.Write([]byte(`{"contact_id":"c-new"}`))
+			return
+		}
+	case "/lp/admin/export":
+		w.Write([]byte(`{"snapshot":"of the node"}`))
+		return
 	case "/lp/admin/group":
 		f.groups[in["gid"]] = nil
 		f.created = append(f.created, in["gid"])
@@ -360,5 +383,115 @@ func TestCoffeeStartInviteJoin(t *testing.T) {
 	b1, _ := c.C.MemberID(ctx, bea.ID)
 	if a1 != a2 || a1 == b1 || len(a1) != 17 {
 		t.Fatalf("member ids %s %s %s", a1, a2, b1)
+	}
+}
+
+// Node bureaucracy (98): the group card shows its node's contacts and held
+// proposals; members can unlink (after a confirmation that states the
+// reserve semantics), propose an external contact, decide proposals, and
+// download the node state. Non-members can do none of it.
+func TestCoffeeNodeBureaucracy(t *testing.T) {
+	lp := &fakeLP{groups: map[string][]string{}}
+	srv := httptest.NewServer(lp)
+	defer srv.Close()
+	svc := account.NewService(account.NewMemoryStore())
+	tmpl := template.Must(template.New("").Funcs(Funcs).ParseGlob("../../templates/*.html"))
+	c := &Coffee{Home: &Home{Cfg: &config.Config{Brand: "Kafumu", Origin: "https://kafumu.test"}, Tmpl: tmpl}, Accounts: svc,
+		C: &coffee.Client{Base: srv.URL, Token: "tok", Key: []byte("0123456789abcdef0123456789abcdef"), Members: &coffee.MemoryMembers{}}}
+	ctx := context.Background()
+	mkuser := func(name, role string) *account.User {
+		u, _, err := svc.Create(ctx, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.SetUsername(ctx, u, name); err != nil {
+			t.Fatal(err)
+		}
+		svc.Update(ctx, u, func(x *account.User) { x.Role = role })
+		return u
+	}
+	as := func(u *account.User, method, path string, form url.Values, h http.HandlerFunc) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if u != nil {
+			r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
+		}
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w
+	}
+	msgOf := func(w *httptest.ResponseRecorder) string {
+		loc, _ := url.Parse(w.Header().Get("Location"))
+		return loc.Query().Get("m")
+	}
+	ana, bea := mkuser("ana", "host"), mkuser("bea", "")
+	as(ana, "POST", "/coffee/group", url.Values{"name": {"Barreiro Coffee!"}}, c.StartGroup)
+	gid := lp.created[0]
+
+	// The card: contacts (external + internal), the held proposal, the
+	// export link and the external-link form all render.
+	w := as(ana, "GET", "/coffee", nil, c.Show)
+	body := w.Body.String()
+	for _, want := range []string{"elsewhere.example", "faraway.example", "may we?", "/coffee/export?g=" + gid, "/coffee/extlink", "/coffee/unlink?g=" + gid} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("group card misses %q", want)
+		}
+	}
+	for _, m := range []string{"unlinked", "extlink_sent", "extlink_error", "proposal_done", "node_error"} {
+		w := as(ana, "GET", "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode(), nil, c.Show)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "coffee-msg") {
+			t.Fatalf("message %q: %d", m, w.Code)
+		}
+	}
+	// External link: members only, https only, the seed parses as money.
+	if w := as(bea, "POST", "/coffee/extlink", url.Values{"g": {gid}, "base": {"https://elsewhere.example"}, "seed": {"2"}}, c.ExtLink); w.Code != 403 {
+		t.Fatal("a non-member proposed an external contact")
+	}
+	if m := msgOf(as(ana, "POST", "/coffee/extlink", url.Values{"g": {gid}, "base": {"http://insecure.example"}, "seed": {"2"}}, c.ExtLink)); m != "extlink_error" {
+		t.Fatalf("http base: %s", m)
+	}
+	if m := msgOf(as(ana, "POST", "/coffee/extlink", url.Values{"g": {gid}, "base": {"https://elsewhere.example"}, "seed": {"2,50"}}, c.ExtLink)); m != "extlink_sent" {
+		t.Fatalf("extlink: %s", m)
+	}
+	last := lp.nodeActs[len(lp.nodeActs)-1]
+	if last["path"] != "/lp/admin/contact/open" || last["peer_base"] != "https://elsewhere.example" || last["seed"].(float64) != 2_500_000 {
+		t.Fatalf("open call: %v", last)
+	}
+	// Proposals: approve reaches the service; a made-up action doesn't.
+	if m := msgOf(as(ana, "POST", "/coffee/proposals", url.Values{"g": {gid}, "id": {"c9"}, "act": {"approve"}}, c.ProposalAct)); m != "proposal_done" {
+		t.Fatalf("approve: %s", m)
+	}
+	if last = lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/proposals/approve" || last["contact_id"] != "c9" {
+		t.Fatalf("approve call: %v", last)
+	}
+	if w := as(ana, "POST", "/coffee/proposals", url.Values{"g": {gid}, "id": {"c9"}, "act": {"shrug"}}, c.ProposalAct); w.Code != 400 {
+		t.Fatal("a made-up proposal action went through")
+	}
+	if w := as(bea, "POST", "/coffee/proposals", url.Values{"g": {gid}, "id": {"c9"}, "act": {"refuse"}}, c.ProposalAct); w.Code != 403 {
+		t.Fatal("a non-member decided a proposal")
+	}
+	// Unlink: the confirmation states the reserves as they stand and what
+	// happens to them; the POST closes the contact.
+	w = as(ana, "GET", "/coffee/unlink?g="+gid+"&peer=https://elsewhere.example", nil, c.ShowUnlink)
+	body = w.Body.String()
+	if !strings.Contains(body, "reserves stay exactly where they are") || !strings.Contains(body, "8.00") || !strings.Contains(body, "5.00") {
+		t.Fatalf("unlink confirmation: %s", body)
+	}
+	if w := as(bea, "GET", "/coffee/unlink?g="+gid+"&peer=https://elsewhere.example", nil, c.ShowUnlink); strings.Contains(w.Body.String(), "reserves stay exactly") {
+		t.Fatal("a non-member saw the unlink confirmation")
+	}
+	if m := msgOf(as(ana, "POST", "/coffee/unlink", url.Values{"g": {gid}, "peer": {"https://elsewhere.example"}}, c.Unlink)); m != "unlinked" {
+		t.Fatalf("unlink: %s", m)
+	}
+	if last = lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/unlink" || last["peer_base"] != "https://elsewhere.example" {
+		t.Fatalf("unlink call: %v", last)
+	}
+	// Export: a member downloads the node state; a stranger doesn't.
+	w = as(ana, "GET", "/coffee/export?g="+gid, nil, c.Export)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "snapshot") || !strings.Contains(w.Header().Get("Content-Disposition"), "lpnode-"+gid+".json") {
+		t.Fatalf("export: %d %q", w.Code, w.Header().Get("Content-Disposition"))
+	}
+	if w := as(bea, "GET", "/coffee/export?g="+gid, nil, c.Export); w.Code != 403 {
+		t.Fatal("a non-member exported the node state")
 	}
 }

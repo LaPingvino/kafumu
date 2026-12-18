@@ -1,0 +1,18 @@
+{{template "head" .}}
+<article class="coffee">
+  <h1>🔗 {{ts .Lang "coffee.unlink_title" | replace "{group}" .Group}}</h1>
+  {{if .Err}}<p class="coffee-msg error" role="alert">{{t .Lang "coffee.unlink_error"}}</p>{{end}}
+  {{if .Peer}}
+  <p>{{ts .Lang "coffee.unlink_explain" | replace "{peer}" .PeerLabel}}</p>
+  <p class="card" style="padding:8px 16px 12px">{{t .Lang "coffee.held_here"}}: <strong>{{.Ours}} {{.Sym}}</strong><br>
+  {{t .Lang "coffee.held_there"}}: <strong>{{.Theirs}}</strong></p>
+  <form method="post" action="/coffee/unlink" class="actions">
+    <input type="hidden" name="g" value="{{.Gid}}">
+    <input type="hidden" name="peer" value="{{.Peer}}">
+    <button type="submit" class="contrast">{{t .Lang "coffee.unlink_go"}}</button>
+    <a href="/coffee?g={{.Gid}}" class="pill-sm" role="button">{{t .Lang "common.close"}}</a>
+  </form>
+  {{else}}<p class="dim">{{t .Lang "coffee.unlink_gone"}}</p>
+  <p><a href="/coffee?g={{.Gid}}" class="pill-sm" role="button">{{t .Lang "common.close"}}</a></p>{{end}}
+</article>
+{{template "foot" .}}

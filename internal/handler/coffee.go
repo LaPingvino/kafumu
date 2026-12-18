@@ -146,11 +146,27 @@ type coffeeGroup struct {
 	MemberNames   []string      // the group's members, for its members only (97c)
 	Currency, Sym string        // the group's own currency name and symbol (96k)
 	Links         []coffee.Link // groups this one is linked with
+	Contacts      []contactView // every node contact, internal and external
+	Proposals     []proposalView
 	Gid, Name     string
 	Balance, UD   string // K$, two decimals
 	Days          string // the balance in days of dividend
 	Members       int64
 	Unavailable   bool
+}
+
+// contactView is one node contact as the group card shows it: who, the
+// reserves on both sides (formatted), and its state.
+type contactView struct {
+	coffee.Contact
+	Label        string // the group's name for an internal peer, the base otherwise
+	Ours, Theirs string
+}
+
+// proposalView is a held contact proposal as the group card shows it.
+type proposalView struct {
+	coffee.Proposal
+	Amount string
 }
 
 type coffeePage struct {
@@ -201,6 +217,20 @@ func (c *Coffee) Show(w http.ResponseWriter, r *http.Request) {
 			}
 			if !g.Unavailable {
 				g.Links, _ = c.C.Links(r.Context(), gid)
+				if cts, cerr := c.C.Contacts(r.Context(), gid); cerr == nil {
+					for _, ct := range cts {
+						v := contactView{Contact: ct, Ours: coffee.Money(ct.Ours), Theirs: coffee.Money(ct.Theirs), Label: ct.PeerBase}
+						if ct.Internal && ct.Name != "" {
+							v.Label = ct.Name
+						}
+						g.Contacts = append(g.Contacts, v)
+					}
+				}
+				if ps, perr := c.C.Proposals(r.Context(), gid); perr == nil {
+					for _, pr := range ps {
+						g.Proposals = append(g.Proposals, proposalView{Proposal: pr, Amount: coffee.Money(pr.Seed)})
+					}
+				}
 			}
 			g.MemberNames = c.memberNames(r.Context(), gid, u)
 			p.Groups = append(p.Groups, g)
@@ -759,6 +789,146 @@ func (c *Coffee) ShowRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	c.Home.render(w, "coffee_request.html", p)
+}
+
+// ── node bureaucracy (98): unlink, external contacts, proposals, export ──
+// The people who may do these are the people who manage links today: the
+// group's own members. The money semantics live in the lp node; these
+// handlers only check membership and carry the answer back.
+
+type unlinkPage struct {
+	page
+	Gid, Group, Peer, PeerLabel, Ours, Theirs, Sym string
+	Internal                                       bool
+	Err                                            bool
+}
+
+// ShowUnlink renders /coffee/unlink?g=&peer=: what unlinking does, in
+// plain words, with the reserves as they stand — the confirmation.
+func (c *Coffee) ShowUnlink(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, peer := r.FormValue("g"), r.FormValue("peer")
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Redirect(w, r, "/coffee", http.StatusSeeOther)
+		return
+	}
+	ctx := r.Context()
+	info := c.C.GroupInfo(ctx, gid)
+	p := unlinkPage{page: c.Home.newPage(r, "CoffeeBucks"), Gid: gid, Group: info.Name, Sym: info.Symbol, Err: r.FormValue("m") == "error"}
+	p.Tab = "account"
+	if p.Group == "" {
+		p.Group = gid
+	}
+	cts, err := c.C.Contacts(ctx, gid)
+	if err == nil {
+		for _, ct := range cts {
+			if ct.PeerBase == peer && !ct.Closed {
+				p.Peer, p.PeerLabel, p.Ours, p.Theirs, p.Internal = ct.PeerBase, ct.PeerBase, coffee.Money(ct.Ours), coffee.Money(ct.Theirs), ct.Internal
+				if ct.Internal && ct.Name != "" {
+					p.PeerLabel = ct.Name + " (" + ct.PeerBase + ")"
+				}
+			}
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	c.Home.render(w, "coffee_unlink.html", p)
+}
+
+// Unlink handles POST /coffee/unlink (g, peer): close the contact. The
+// node refuses while a payment is in flight; the reserves stay where
+// they are (the confirmation page said so).
+func (c *Coffee) Unlink(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, peer := r.FormValue("g"), r.FormValue("peer")
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	if err := c.C.Unlink(r.Context(), gid, peer); err != nil {
+		log.Printf("coffee: unlink %s <-> %s: %v", gid, peer, err)
+		http.Redirect(w, r, "/coffee/unlink?"+url.Values{"g": {gid}, "peer": {peer}, "m": {"error"}}.Encode(), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {"unlinked"}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+}
+
+// ExtLink handles POST /coffee/extlink (g, base, seed): a member proposes
+// a contact from their group to an external LiquidityPub node, seeding
+// the pool with seed of the group's currency.
+func (c *Coffee) ExtLink(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid := r.FormValue("g")
+	back := func(m string) {
+		http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+	}
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	base := strings.TrimSpace(r.FormValue("base"))
+	parsed, perr := url.Parse(base)
+	seed, ok := coffee.ParseMoney(r.FormValue("seed"))
+	if perr != nil || parsed.Scheme != "https" || parsed.Host == "" || !ok {
+		back("extlink_error")
+		return
+	}
+	if _, err := c.C.OpenContact(r.Context(), gid, base, seed); err != nil {
+		log.Printf("coffee: extlink %s -> %s: %v", gid, base, err)
+		back("extlink_error")
+		return
+	}
+	back("extlink_sent")
+}
+
+// ProposalAct handles POST /coffee/proposals (g, id, act): a member
+// approves or refuses a contact proposal an outside node sent the group.
+func (c *Coffee) ProposalAct(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, id, act := r.FormValue("g"), r.FormValue("id"), r.FormValue("act")
+	back := func(m string) {
+		http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+	}
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	var err error
+	switch act {
+	case "approve":
+		err = c.C.ApproveProposal(r.Context(), gid, id)
+	case "refuse":
+		err = c.C.RefuseProposal(r.Context(), gid, id)
+	default:
+		http.Error(w, "unknown action", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		log.Printf("coffee: proposal %s %s in %s: %v", act, id, gid, err)
+		back("node_error")
+		return
+	}
+	back("proposal_done")
+}
+
+// Export handles GET /coffee/export?g=: download the group's node state —
+// its exit insurance, restorable anywhere — for a member of the group.
+func (c *Coffee) Export(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid := r.FormValue("g")
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	data, err := c.C.Export(r.Context(), gid)
+	if err != nil {
+		log.Printf("coffee: export %s: %v", gid, err)
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"lpnode-"+gid+".json\"")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
 }
 
 // memberNames: the @names of a group's members, for one of them (the page

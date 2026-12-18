@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"regexp"
@@ -337,6 +338,102 @@ func (c *Client) Links(ctx context.Context, gid string) ([]Link, error) {
 // dividends of its own K$: UD parity, VISION §4).
 func (c *Client) LinkGroups(ctx context.Context, a, b string) error {
 	return c.do(ctx, "POST", "/lp/admin/link", map[string]string{"a": a, "b": b}, nil)
+}
+
+// Contact is one of a group's node contacts (its pool with another node):
+// a linked group on Kafumu (Internal, with Gid and Name) or an external
+// node (PeerBase only). Reserves are micro-units: Ours held here, in this
+// group's currency; Theirs held by the other node, in theirs.
+type Contact struct {
+	PeerBase string `json:"peer_base"`
+	Gid      string `json:"gid"`
+	Name     string `json:"name"`
+	Internal bool   `json:"internal"`
+	Active   bool   `json:"active"`
+	Closed   bool   `json:"closed"`
+	Busy     bool   `json:"busy"`
+	Diverged bool   `json:"diverged"`
+	Ours     int64  `json:"my_reserve_of_peer"`
+	Theirs   int64  `json:"peer_reserve_of_me"`
+}
+
+// Contacts lists every contact of a group, open and closed.
+func (c *Client) Contacts(ctx context.Context, gid string) ([]Contact, error) {
+	var out []Contact
+	err := c.do(ctx, "GET", "/lp/admin/contacts?gid="+gid, nil, &out)
+	return out, err
+}
+
+// Unlink closes a group's contact with a peer (internal or external). The
+// lp node refuses while a payment is in flight; closing settles nothing —
+// each side keeps the reserve it holds.
+func (c *Client) Unlink(ctx context.Context, gid, peerBase string) error {
+	return c.do(ctx, "POST", "/lp/admin/unlink", map[string]string{"gid": gid, "peer_base": peerBase}, nil)
+}
+
+// OpenContact proposes a contact from a group to any node's base, seeding
+// the pool with seed micro-units of the group's currency.
+func (c *Client) OpenContact(ctx context.Context, gid, peerBase string, seed int64) (string, error) {
+	var out struct {
+		ID string `json:"contact_id"`
+	}
+	err := c.do(ctx, "POST", "/lp/admin/contact/open", map[string]any{"gid": gid, "peer_base": peerBase, "seed": seed}, &out)
+	return out.ID, err
+}
+
+// Proposal is a contact proposal from an outside node, held for the
+// group's decision (the lp node runs a manual policy for groups).
+type Proposal struct {
+	ID   string `json:"contact_id"`
+	From string `json:"from_base"`
+	Seed int64  `json:"proposer_seed"`
+	Note string `json:"note"`
+	When string `json:"received"`
+}
+
+// Proposals lists the proposals waiting for a group's decision.
+func (c *Client) Proposals(ctx context.Context, gid string) ([]Proposal, error) {
+	var out []Proposal
+	err := c.do(ctx, "GET", "/lp/admin/proposals?gid="+gid, nil, &out)
+	return out, err
+}
+
+// ApproveProposal accepts a held proposal: the group seeds its side of the
+// pool (its configured manual seed) and the contact opens.
+func (c *Client) ApproveProposal(ctx context.Context, gid, id string) error {
+	return c.do(ctx, "POST", "/lp/admin/proposals/approve", map[string]string{"gid": gid, "contact_id": id}, nil)
+}
+
+// RefuseProposal declines a held proposal.
+func (c *Client) RefuseProposal(ctx context.Context, gid, id string) error {
+	return c.do(ctx, "POST", "/lp/admin/proposals/refuse", map[string]string{"gid": gid, "contact_id": id}, nil)
+}
+
+// Export downloads a group's full node snapshot — its exit insurance: the
+// ledger, keys and contacts, restorable anywhere.
+func (c *Client) Export(ctx context.Context, gid string) ([]byte, error) {
+	token, _, err := c.secrets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", c.Base+"/lp/admin/export?gid="+gid, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: 15 * time.Second}
+	}
+	res, err := hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("export: %s", res.Status)
+	}
+	return io.ReadAll(res.Body)
 }
 
 // Quote: what the payee in group to receives for amount from group from,
