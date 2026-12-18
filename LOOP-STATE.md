@@ -1660,6 +1660,12 @@ Code in ~/liquiditypub is Joop's (github LaPingvino/liquiditypub): commit there 
       flow); your own request says share it; no group says ask for an invite; 9 strings x 24; tests. Was: Payment requests (Joop): "ask @me for 3.50 in <group>" as a link and a QR code (/coffee/pay?g=&to=&a=&for=
       prefilled, a short note not stored on the ledger); scanning or opening it shows the pay form filled in (or the
       across confirm when the payer is in a linked group); strings x 24.
+- [x] Group node links, done + deployed 2026-12-17 (version coffee-node-link-20261217, 100%): each group card
+      links its LiquidityPub identity document (https://kafumu.com/lp/g/<gid>/.well-known/liquiditypub — groups
+      are directory-based nodes since the LiquidityPub dir-based amendment) and a "Test this node" deep link
+      into the protocol tester (?node=<group base>, prefilled, auto-run). Strings coffee.node_link /
+      coffee.node_test x 24. Joop waived the test-deploy device check and had it pushed live directly;
+      gates: locale + handler tests, full go test ./... green. Main 620f38b (tree = 7f70fa0).
 
 ## Open design questions for Joop (not built)
 - Unlinking, "pay without a link", weak links (Joop 2026-10-15): unlink by consent (reserve.adjust, both sides);
