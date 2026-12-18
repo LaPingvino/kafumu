@@ -351,10 +351,13 @@ type Contact struct {
 	Internal bool   `json:"internal"`
 	Active   bool   `json:"active"`
 	Closed   bool   `json:"closed"`
-	Busy     bool   `json:"busy"`
-	Diverged bool   `json:"diverged"`
-	Ours     int64  `json:"my_reserve_of_peer"`
-	Theirs   int64  `json:"peer_reserve_of_me"`
+	// Closing: a consent unlink with reserve return is in progress — the
+	// reserves are draining back and the contact closes when both land.
+	Closing  bool  `json:"closing_with_return"`
+	Busy     bool  `json:"busy"`
+	Diverged bool  `json:"diverged"`
+	Ours     int64 `json:"my_reserve_of_peer"`
+	Theirs   int64 `json:"peer_reserve_of_me"`
 }
 
 // Contacts lists every contact of a group, open and closed.
@@ -369,6 +372,15 @@ func (c *Client) Contacts(ctx context.Context, gid string) ([]Contact, error) {
 // each side keeps the reserve it holds.
 func (c *Client) Unlink(ctx context.Context, gid, peerBase string) error {
 	return c.do(ctx, "POST", "/lp/admin/unlink", map[string]string{"gid": gid, "peer_base": peerBase}, nil)
+}
+
+// UnlinkReturn starts the consent unlink: both reserves are returned to
+// their own sides and then the contact closes — one operation, never
+// unlink-then-settle. With a group on Kafumu it completes in the call;
+// with an external node it completes when their side agrees to the
+// return (the contact shows as closing until then).
+func (c *Client) UnlinkReturn(ctx context.Context, gid, peerBase string) error {
+	return c.do(ctx, "POST", "/lp/admin/unlink-return", map[string]string{"gid": gid, "peer_base": peerBase}, nil)
 }
 
 // OpenContact proposes a contact from a group to any node's base, seeding
@@ -391,11 +403,68 @@ type Proposal struct {
 	When string `json:"received"`
 }
 
-// Proposals lists the proposals waiting for a group's decision.
-func (c *Client) Proposals(ctx context.Context, gid string) ([]Proposal, error) {
-	var out []Proposal
+// HeldAdjust is a peer's reserve withdrawal held for the group's
+// decision (the lp node runs a manual adjust policy for groups): the
+// peer wants Delta (negative, in the PEER's currency) back out of the
+// pool, and nothing moves until a member approves it here.
+type HeldAdjust struct {
+	ID        string `json:"adjust_id"`
+	ContactID string `json:"contact_id"`
+	From      string `json:"from_base"`
+	Delta     int64  `json:"delta"`
+	Memo      string `json:"memo"`
+	When      string `json:"received"`
+}
+
+// proposalWire is one item of the lp proposals surface, which carries
+// both kinds of held decision, told apart by Kind (an older lp sends no
+// kind: those are all contact proposals).
+type proposalWire struct {
+	Kind      string `json:"kind"`
+	ContactID string `json:"contact_id"`
+	From      string `json:"from_base"`
+	Seed      int64  `json:"proposer_seed"`
+	Note      string `json:"note"`
+	When      string `json:"received"`
+	AdjustID  string `json:"adjust_id"`
+	Delta     int64  `json:"delta"`
+	Memo      string `json:"memo"`
+}
+
+func (c *Client) proposalsWire(ctx context.Context, gid string) ([]proposalWire, error) {
+	var out []proposalWire
 	err := c.do(ctx, "GET", "/lp/admin/proposals?gid="+gid, nil, &out)
 	return out, err
+}
+
+// Proposals lists the contact proposals waiting for a group's decision.
+func (c *Client) Proposals(ctx context.Context, gid string) ([]Proposal, error) {
+	wires, err := c.proposalsWire(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	out := []Proposal{}
+	for _, w := range wires {
+		if w.Kind != "adjust" {
+			out = append(out, Proposal{ID: w.ContactID, From: w.From, Seed: w.Seed, Note: w.Note, When: w.When})
+		}
+	}
+	return out, nil
+}
+
+// HeldAdjusts lists the reserve withdrawals waiting for a group's decision.
+func (c *Client) HeldAdjusts(ctx context.Context, gid string) ([]HeldAdjust, error) {
+	wires, err := c.proposalsWire(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	out := []HeldAdjust{}
+	for _, w := range wires {
+		if w.Kind == "adjust" {
+			out = append(out, HeldAdjust{ID: w.AdjustID, ContactID: w.ContactID, From: w.From, Delta: w.Delta, Memo: w.Memo, When: w.When})
+		}
+	}
+	return out, nil
 }
 
 // ApproveProposal accepts a held proposal: the group seeds its side of the
@@ -407,6 +476,18 @@ func (c *Client) ApproveProposal(ctx context.Context, gid, id string) error {
 // RefuseProposal declines a held proposal.
 func (c *Client) RefuseProposal(ctx context.Context, gid, id string) error {
 	return c.do(ctx, "POST", "/lp/admin/proposals/refuse", map[string]string{"gid": gid, "contact_id": id}, nil)
+}
+
+// ApproveAdjust mirrors a held withdrawal: the peer's reserve shrinks by
+// what they asked, on both nodes' books — that approval is what makes a
+// reserve return mutual rather than unilateral.
+func (c *Client) ApproveAdjust(ctx context.Context, gid, id string) error {
+	return c.do(ctx, "POST", "/lp/admin/proposals/approve", map[string]string{"gid": gid, "adjust_id": id}, nil)
+}
+
+// RefuseAdjust declines a held withdrawal; the pool stays as it is.
+func (c *Client) RefuseAdjust(ctx context.Context, gid, id string) error {
+	return c.do(ctx, "POST", "/lp/admin/proposals/refuse", map[string]string{"gid": gid, "adjust_id": id}, nil)
 }
 
 // Export downloads a group's full node snapshot — its exit insurance: the

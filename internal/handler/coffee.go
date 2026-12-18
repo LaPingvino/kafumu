@@ -148,6 +148,7 @@ type coffeeGroup struct {
 	Links         []coffee.Link // groups this one is linked with
 	Contacts      []contactView // every node contact, internal and external
 	Proposals     []proposalView
+	Adjusts       []adjustView // held reserve withdrawals from peers
 	Gid, Name     string
 	Balance, UD   string // K$, two decimals
 	Days          string // the balance in days of dividend
@@ -166,6 +167,14 @@ type contactView struct {
 // proposalView is a held contact proposal as the group card shows it.
 type proposalView struct {
 	coffee.Proposal
+	Amount string
+}
+
+// adjustView is a held reserve withdrawal as the group card shows it:
+// the amount is the size of the withdrawal (positive), in the peer's
+// currency — shown with the group's symbol, like the proposal amounts.
+type adjustView struct {
+	coffee.HeldAdjust
 	Amount string
 }
 
@@ -229,6 +238,11 @@ func (c *Coffee) Show(w http.ResponseWriter, r *http.Request) {
 				if ps, perr := c.C.Proposals(r.Context(), gid); perr == nil {
 					for _, pr := range ps {
 						g.Proposals = append(g.Proposals, proposalView{Proposal: pr, Amount: coffee.Money(pr.Seed)})
+					}
+				}
+				if ads, aerr := c.C.HeldAdjusts(r.Context(), gid); aerr == nil {
+					for _, ad := range ads {
+						g.Adjusts = append(g.Adjusts, adjustView{HeldAdjust: ad, Amount: coffee.Money(-ad.Delta)})
 					}
 				}
 			}
@@ -852,6 +866,57 @@ func (c *Coffee) Unlink(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {"unlinked"}}.Encode()+"#g-"+gid, http.StatusSeeOther)
 }
 
+// ShowUnlinkReturn renders /coffee/unlinkreturn?g=&peer=: the consent
+// unlink's confirmation — both reserves as the amounts each side gets
+// back, and what has to happen on the other side for them to land.
+func (c *Coffee) ShowUnlinkReturn(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, peer := r.FormValue("g"), r.FormValue("peer")
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Redirect(w, r, "/coffee", http.StatusSeeOther)
+		return
+	}
+	ctx := r.Context()
+	info := c.C.GroupInfo(ctx, gid)
+	p := unlinkPage{page: c.Home.newPage(r, "CoffeeBucks"), Gid: gid, Group: info.Name, Sym: info.Symbol, Err: r.FormValue("m") == "error"}
+	p.Tab = "account"
+	if p.Group == "" {
+		p.Group = gid
+	}
+	cts, err := c.C.Contacts(ctx, gid)
+	if err == nil {
+		for _, ct := range cts {
+			if ct.PeerBase == peer && !ct.Closed {
+				p.Peer, p.PeerLabel, p.Ours, p.Theirs, p.Internal = ct.PeerBase, ct.PeerBase, coffee.Money(ct.Ours), coffee.Money(ct.Theirs), ct.Internal
+				if ct.Internal && ct.Name != "" {
+					p.PeerLabel = ct.Name + " (" + ct.PeerBase + ")"
+				}
+			}
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	c.Home.render(w, "coffee_unlinkreturn.html", p)
+}
+
+// UnlinkReturn handles POST /coffee/unlinkreturn (g, peer): start the
+// consent unlink. With a Kafumu group it completes in the call; with an
+// external node the contact shows as closing until their side agrees —
+// the reserves come back as the closing completes, not before.
+func (c *Coffee) UnlinkReturn(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, peer := r.FormValue("g"), r.FormValue("peer")
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	if err := c.C.UnlinkReturn(r.Context(), gid, peer); err != nil {
+		log.Printf("coffee: unlink-return %s <-> %s: %v", gid, peer, err)
+		http.Redirect(w, r, "/coffee/unlinkreturn?"+url.Values{"g": {gid}, "peer": {peer}, "m": {"error"}}.Encode(), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {"unlinked_return"}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+}
+
 // ExtLink handles POST /coffee/extlink (g, base, seed): a member proposes
 // a contact from their group to an external LiquidityPub node, seeding
 // the pool with seed of the group's currency.
@@ -904,6 +969,38 @@ func (c *Coffee) ProposalAct(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		log.Printf("coffee: proposal %s %s in %s: %v", act, id, gid, err)
+		back("node_error")
+		return
+	}
+	back("proposal_done")
+}
+
+// AdjustAct handles POST /coffee/adjusts (g, id, act): a member approves
+// or refuses a reserve withdrawal a peer node proposed and the group is
+// holding. Approving mirrors it — the peer's reserve shrinks on both
+// nodes' books; that is what makes a reserve return mutual.
+func (c *Coffee) AdjustAct(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, id, act := r.FormValue("g"), r.FormValue("id"), r.FormValue("act")
+	back := func(m string) {
+		http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+	}
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	var err error
+	switch act {
+	case "approve":
+		err = c.C.ApproveAdjust(r.Context(), gid, id)
+	case "refuse":
+		err = c.C.RefuseAdjust(r.Context(), gid, id)
+	default:
+		http.Error(w, "unknown action", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		log.Printf("coffee: adjust %s %s in %s: %v", act, id, gid, err)
 		back("node_error")
 		return
 	}

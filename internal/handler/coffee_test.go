@@ -61,10 +61,11 @@ func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/lp/admin/proposals":
 		json.NewEncoder(w).Encode([]map[string]any{
-			{"contact_id": "c9", "from_base": "https://faraway.example", "proposer_seed": 300000000, "note": "may we?", "received": "2026-12-18T00:00:00Z"},
+			{"kind": "contact", "contact_id": "c9", "from_base": "https://faraway.example", "proposer_seed": 300000000, "note": "may we?", "received": "2026-12-18T00:00:00Z"},
+			{"kind": "adjust", "adjust_id": "a7", "from_base": "https://elsewhere.example", "delta": -2000000, "memo": "closing", "received": "2026-12-18T01:00:00Z"},
 		})
 		return
-	case "/lp/admin/proposals/approve", "/lp/admin/proposals/refuse", "/lp/admin/unlink", "/lp/admin/contact/open":
+	case "/lp/admin/proposals/approve", "/lp/admin/proposals/refuse", "/lp/admin/unlink", "/lp/admin/unlink-return", "/lp/admin/contact/open":
 		raw["path"] = r.URL.Path
 		f.nodeActs = append(f.nodeActs, raw)
 		if r.URL.Path == "/lp/admin/contact/open" {
@@ -485,6 +486,49 @@ func TestCoffeeNodeBureaucracy(t *testing.T) {
 	}
 	if last = lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/unlink" || last["peer_base"] != "https://elsewhere.example" {
 		t.Fatalf("unlink call: %v", last)
+	}
+	// Held adjusts: the card shows the peer's held withdrawal; approving
+	// reaches the service with the adjust id; non-members can't decide.
+	w = as(ana, "GET", "/coffee", nil, c.Show)
+	body = w.Body.String()
+	for _, want := range []string{"elsewhere.example", "Reserve withdrawals waiting", "/coffee/adjusts", `value="a7"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("group card misses held adjust %q", want)
+		}
+	}
+	if m := msgOf(as(ana, "POST", "/coffee/adjusts", url.Values{"g": {gid}, "id": {"a7"}, "act": {"approve"}}, c.AdjustAct)); m != "proposal_done" {
+		t.Fatalf("adjust approve: %s", m)
+	}
+	if last = lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/proposals/approve" || last["adjust_id"] != "a7" {
+		t.Fatalf("adjust approve call: %v", last)
+	}
+	if w := as(bea, "POST", "/coffee/adjusts", url.Values{"g": {gid}, "id": {"a7"}, "act": {"refuse"}}, c.AdjustAct); w.Code != 403 {
+		t.Fatal("a non-member decided a held adjust")
+	}
+	// Unlink with reserve return: the confirmation shows BOTH recovery
+	// amounts and the approval/escape-hatch story; the POST starts it.
+	for _, m := range []string{"unlinked_return"} {
+		w := as(ana, "GET", "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode(), nil, c.Show)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "coffee-msg") {
+			t.Fatalf("message %q: %d", m, w.Code)
+		}
+	}
+	w = as(ana, "GET", "/coffee/unlinkreturn?g="+gid+"&peer=https://elsewhere.example", nil, c.ShowUnlinkReturn)
+	body = w.Body.String()
+	if !strings.Contains(body, "Your group gets back") || !strings.Contains(body, "8.00") || !strings.Contains(body, "Their side gets back") || !strings.Contains(body, "5.00") || !strings.Contains(body, "plain unlink stays available") {
+		t.Fatalf("unlink-return confirmation: %s", body)
+	}
+	if w := as(bea, "GET", "/coffee/unlinkreturn?g="+gid+"&peer=https://elsewhere.example", nil, c.ShowUnlinkReturn); strings.Contains(w.Body.String(), "Your group gets back") {
+		t.Fatal("a non-member saw the unlink-return confirmation")
+	}
+	if m := msgOf(as(ana, "POST", "/coffee/unlinkreturn", url.Values{"g": {gid}, "peer": {"https://elsewhere.example"}}, c.UnlinkReturn)); m != "unlinked_return" {
+		t.Fatalf("unlink-return: %s", m)
+	}
+	if last = lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/unlink-return" || last["peer_base"] != "https://elsewhere.example" {
+		t.Fatalf("unlink-return call: %v", last)
+	}
+	if w := as(bea, "POST", "/coffee/unlinkreturn", url.Values{"g": {gid}, "peer": {"https://elsewhere.example"}}, c.UnlinkReturn); w.Code != 403 {
+		t.Fatal("a non-member started an unlink with reserve return")
 	}
 	// Export: a member downloads the node state; a stranger doesn't.
 	w = as(ana, "GET", "/coffee/export?g="+gid, nil, c.Export)
