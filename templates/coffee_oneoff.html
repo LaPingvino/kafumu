@@ -1,0 +1,19 @@
+{{template "head" .}}
+<article class="coffee">
+  <h1>☕ {{t .Lang "coffee.oneoff_title"}}</h1>
+  {{if .Ok}}
+  <p>{{ts .Lang "coffee.oneoff_gets" | amount .Gets .Sym | replace "{name}" .To}}</p>
+  <p class="card" style="padding:8px 16px 12px">{{t .Lang "coffee.oneoff_you_pay"}}: <strong>{{.Pay}} {{.Sym}}</strong><br>
+  {{ts .Lang "coffee.oneoff_seed" | amount .Seed .Sym}}<br>
+  {{ts .Lang "coffee.oneoff_toll" | replace "{pct}" (print .TollPct)}}<br>
+  {{ts .Lang "coffee.oneoff_residue" | amount .Residue .Sym}}</p>
+  <form method="post" action="/coffee/oneoff" class="actions">
+    <input type="hidden" name="g" value="{{.Gid}}"><input type="hidden" name="tg" value="{{.Tg}}">
+    <input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="to" value="{{if .External}}{{.ToAddr}}{{else}}{{.To}}{{end}}">
+    <input type="hidden" name="a" value="{{.Pay}}">
+    <button type="submit" class="contrast">{{t .Lang "coffee.oneoff_go"}}</button>
+    <a href="/coffee?g={{.Gid}}" class="pill-sm" role="button">{{t .Lang "common.close"}}</a>
+  </form>
+  {{else}}<p>{{t .Lang "coffee.confirm_bad"}} <a href="/coffee">→</a></p>{{end}}
+</article>
+{{template "foot" .}}

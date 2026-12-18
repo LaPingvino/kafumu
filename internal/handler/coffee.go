@@ -21,7 +21,8 @@ type Coffee struct {
 	Home     *Home
 	Accounts *account.Service
 	C        *coffee.Client
-	Asks     coffee.Asks // link requests (96n)
+	Asks     coffee.Asks  // link requests (96n)
+	Votes    coffee.Votes // promotion confirmations for weak links
 }
 
 // MaxGroups bounds how many groups one account is in.
@@ -162,6 +163,10 @@ type contactView struct {
 	coffee.Contact
 	Label        string // the group's name for an internal peer, the base otherwise
 	Ours, Theirs string
+	// Weak-link display: net inflow against its cap, and how many
+	// members have confirmed the promotion so far.
+	NetInflowS, NetCapS string
+	Votes               int
 }
 
 // proposalView is a held contact proposal as the group card shows it.
@@ -231,6 +236,12 @@ func (c *Coffee) Show(w http.ResponseWriter, r *http.Request) {
 						v := contactView{Contact: ct, Ours: coffee.Money(ct.Ours), Theirs: coffee.Money(ct.Theirs), Label: ct.PeerBase}
 						if ct.Internal && ct.Name != "" {
 							v.Label = ct.Name
+						}
+						if ct.Weak {
+							v.NetInflowS, v.NetCapS = coffee.Money(ct.NetInflow), coffee.Money(ct.WeakNetCap)
+							if c.Votes != nil {
+								v.Votes, _ = c.Votes.Count(r.Context(), gid, ct.PeerBase)
+							}
 						}
 						g.Contacts = append(g.Contacts, v)
 					}
@@ -384,7 +395,15 @@ func (c *Coffee) Link(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := "linked"
-	if err := c.C.LinkGroups(r.Context(), a, b); err != nil {
+	var err error
+	if r.FormValue("weak") == "1" {
+		// A weak pair link: seeded small on both sides, capped until
+		// each group promotes its side (the vote is on the card).
+		err = c.C.LinkWeakGroups(r.Context(), a, b, 0)
+	} else {
+		err = c.C.LinkGroups(r.Context(), a, b)
+	}
+	if err != nil {
 		log.Printf("coffee: link %s-%s: %v", a, b, err)
 		m = "error"
 	}
@@ -932,8 +951,23 @@ func (c *Coffee) ExtLink(w http.ResponseWriter, r *http.Request) {
 	}
 	base := strings.TrimSpace(r.FormValue("base"))
 	parsed, perr := url.Parse(base)
+	if perr != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		back("extlink_error")
+		return
+	}
+	if r.FormValue("kind") == "weak" {
+		// A weak link: the node's weak seed, caps until the group
+		// promotes it. The seed input doesn't apply.
+		if err := c.C.LinkWeakExternal(r.Context(), gid, base, 0); err != nil {
+			log.Printf("coffee: weak extlink %s -> %s: %v", gid, base, err)
+			back("extlink_error")
+			return
+		}
+		back("extlink_sent")
+		return
+	}
 	seed, ok := coffee.ParseMoney(r.FormValue("seed"))
-	if perr != nil || parsed.Scheme != "https" || parsed.Host == "" || !ok {
+	if !ok {
 		back("extlink_error")
 		return
 	}
@@ -943,6 +977,254 @@ func (c *Coffee) ExtLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back("extlink_sent")
+}
+
+// PromoteVote handles POST /coffee/promote (g, peer): a member confirms
+// promoting a weak contact. When PromoteConfirmations distinct members
+// have confirmed, the promotion executes on the node and the votes are
+// cleared. Only members count, one confirmation per member.
+func (c *Coffee) PromoteVote(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, peer := r.FormValue("g"), r.FormValue("peer")
+	back := func(m string) {
+		http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+	}
+	if u == nil || !slices.Contains(u.Groups, gid) || c.Votes == nil {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	n, err := c.Votes.Confirm(r.Context(), gid, peer, u.ID)
+	if err != nil {
+		log.Printf("coffee: promote vote %s %s: %v", gid, peer, err)
+		back("error")
+		return
+	}
+	if n < coffee.PromoteConfirmations {
+		back("promote_voted")
+		return
+	}
+	if err := c.C.PromoteContact(r.Context(), gid, peer); err != nil {
+		log.Printf("coffee: promote %s %s: %v", gid, peer, err)
+		back("error")
+		return
+	}
+	_ = c.Votes.Clear(r.Context(), gid, peer)
+	back("promoted")
+}
+
+// TopUp handles POST /coffee/topup (g, peer, amount): propose growing
+// our reserve on a contact — the explicit companion of a promotion,
+// never automatic. The peer's answer follows its own adjust policy.
+func (c *Coffee) TopUp(w http.ResponseWriter, r *http.Request) {
+	u := UserFrom(r.Context())
+	gid, peer := r.FormValue("g"), r.FormValue("peer")
+	back := func(m string) {
+		http.Redirect(w, r, "/coffee?"+url.Values{"g": {gid}, "m": {m}}.Encode()+"#g-"+gid, http.StatusSeeOther)
+	}
+	if u == nil || !slices.Contains(u.Groups, gid) {
+		http.Error(w, "not a member", http.StatusForbidden)
+		return
+	}
+	amount, ok := coffee.ParseMoney(r.FormValue("amount"))
+	if !ok || amount <= 0 {
+		back("error")
+		return
+	}
+	if err := c.C.TopUp(r.Context(), gid, peer, amount); err != nil {
+		log.Printf("coffee: topup %s %s: %v", gid, peer, err)
+		back("error")
+		return
+	}
+	back("topup_done")
+}
+
+// oneOffSeed sizes a one-off payment's pool: both sides commit
+// max(10 K$, 10x the payment) — enough that the toll stays near 9%,
+// small enough that closing the link right after strands little.
+func oneOffSeed(amount int64) int64 {
+	if s := 10 * amount; s > 10_000_000 {
+		return s
+	}
+	return 10_000_000
+}
+
+// oneOffQuote prices a one-off payment against its fresh symmetric
+// pool: dst by the constant-product formula, the toll as a whole
+// percentage. Display-grade (the node prices the real transfer
+// exactly); for an external peer it is the estimate the peer's own
+// seed makes approximate.
+func oneOffQuote(seed, amount int64) (dst, tollPct int64) {
+	dst = seed * amount / (seed + amount)
+	if amount > 0 {
+		tollPct = (amount - dst) * 100 / amount
+	}
+	return
+}
+
+type oneOffPage struct {
+	page
+	Gid, Tg, Base, To, ToAddr string
+	Amount                    int64
+	Pay, Gets, Seed, Residue  string
+	TollPct                   int64
+	Sym, From, ToGroup        string
+	External                  bool
+	Ok                        bool
+}
+
+// oneOff resolves a one-off payment from the form: the payer in g
+// paying amount to `to` — a member of group tg (internal) or a member
+// address at an external node base. It fills the page's display fields.
+func (c *Coffee) oneOff(r *http.Request) (oneOffPage, *account.User, bool) {
+	p := oneOffPage{page: c.Home.newPage(r, "CoffeeBucks"),
+		Gid: r.FormValue("g"), Tg: r.FormValue("tg"), Base: strings.TrimSpace(r.FormValue("base")), To: r.FormValue("to")}
+	p.Tab = "account"
+	u := p.User
+	amount, ok := coffee.ParseMoney(r.FormValue("a"))
+	if u == nil || !ok || amount <= 0 || !slices.Contains(u.Groups, p.Gid) {
+		return p, u, false
+	}
+	p.Amount = amount
+	fi := c.C.GroupInfo(r.Context(), p.Gid)
+	p.From, p.Sym, p.Pay = fi.Name, fi.Symbol, coffee.Money(amount)
+	seed := oneOffSeed(amount)
+	dst, toll := oneOffQuote(seed, amount)
+	p.Seed, p.Gets, p.Residue, p.TollPct = coffee.Money(seed), coffee.Money(dst), coffee.Money(dst), toll
+	if p.Base != "" {
+		// External: the payee is a full address at their node
+		// (name@their-host); the pool estimate assumes their side
+		// seeds like ours.
+		parsed, perr := url.Parse(p.Base)
+		if perr != nil || parsed.Scheme != "https" || parsed.Host == "" || !strings.Contains(p.To, "@") {
+			return p, u, false
+		}
+		p.External, p.ToAddr, p.ToGroup = true, p.To, p.Base
+		p.Ok = true
+		return p, u, true
+	}
+	to := c.userByName(r.Context(), p.To)
+	if to == nil || p.Tg == "" || p.Tg == p.Gid || !slices.Contains(to.Groups, p.Tg) {
+		return p, u, false
+	}
+	p.To, p.ToGroup = to.Username, c.C.GroupInfo(r.Context(), p.Tg).Name
+	p.Ok = true
+	return p, u, true
+}
+
+// ShowOneOff renders GET /coffee/oneoff: the confirm screen — the seed
+// both sides commit, the quote, the toll, and the residue the payee's
+// group keeps when the link closes right after.
+func (c *Coffee) ShowOneOff(w http.ResponseWriter, r *http.Request) {
+	p, _, _ := c.oneOff(r)
+	w.Header().Set("Cache-Control", "no-store")
+	c.Home.render(w, "coffee_oneoff.html", p)
+}
+
+// waitSettled polls a transfer until it settles (or a deadline passes).
+func (c *Coffee) waitSettled(ctx context.Context, gid, id string) bool {
+	for i := 0; i < 50; i++ {
+		st, err := c.C.TransferState(ctx, gid, id)
+		if err == nil {
+			if st == "SETTLED" {
+				return true
+			}
+			if st == "REJECTED" || st == "FAILED" {
+				return false
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return false
+}
+
+// OneOff handles POST /coffee/oneoff: open the one-off pool, pay, and
+// the moment the payment settles start the unlink-with-return — the
+// link exists for exactly one payment (the protocol doesn't enforce
+// that; this flow does, by closing on settlement). A link the peer
+// holds or refuses aborts the payment cleanly: nothing is booked.
+func (c *Coffee) OneOff(w http.ResponseWriter, r *http.Request) {
+	p, u, ok := c.oneOff(r)
+	back := func(m string) {
+		http.Redirect(w, r, "/coffee?"+url.Values{"g": {p.Gid}, "m": {m}}.Encode()+"#g-"+p.Gid, http.StatusSeeOther)
+	}
+	if !ok {
+		http.Error(w, "bad one-off payment", http.StatusBadRequest)
+		return
+	}
+	ctx := r.Context()
+	me, err := c.C.MemberID(ctx, u.ID)
+	if err != nil {
+		back("error")
+		return
+	}
+	seed := oneOffSeed(p.Amount)
+	var id string
+	if p.External {
+		if err := c.C.LinkWeakExternal(ctx, p.Gid, p.Base, seed); err != nil {
+			log.Printf("coffee: one-off link %s -> %s: %v", p.Gid, p.Base, err)
+			back("oneoff_error")
+			return
+		}
+		// Wait briefly for the peer to accept. A manual peer holds the
+		// proposal: the payment aborts with nothing booked, and the
+		// pending link shows on the card for the group to handle.
+		active := false
+		for i := 0; i < 15 && !active; i++ {
+			if cts, cerr := c.C.Contacts(ctx, p.Gid); cerr == nil {
+				for _, ct := range cts {
+					if ct.PeerBase == p.Base {
+						if ct.Closed {
+							back("oneoff_refused")
+							return
+						}
+						active = ct.Active
+					}
+				}
+			}
+			if !active {
+				time.Sleep(200 * time.Millisecond)
+			}
+		}
+		if !active {
+			back("oneoff_held")
+			return
+		}
+		id, err = c.C.TransferToPeer(ctx, p.Gid, p.Base, me, p.ToAddr, p.Amount)
+	} else {
+		if err := c.C.LinkWeakGroups(ctx, p.Gid, p.Tg, seed); err != nil {
+			log.Printf("coffee: one-off link %s-%s: %v", p.Gid, p.Tg, err)
+			back("oneoff_error")
+			return
+		}
+		id, err = c.C.Transfer(ctx, p.Gid, me, p.Tg, p.To, p.Amount)
+	}
+	if err != nil {
+		log.Printf("coffee: one-off pay %s: %v", p.Gid, err)
+		back("oneoff_error")
+		return
+	}
+	if !c.waitSettled(ctx, p.Gid, id) {
+		back("oneoff_error")
+		return
+	}
+	// Settled: close the link with reserve return, right now.
+	peer := p.Base
+	if !p.External {
+		if cts, cerr := c.C.Contacts(ctx, p.Gid); cerr == nil {
+			for _, ct := range cts {
+				if ct.Internal && ct.Gid == p.Tg {
+					peer = ct.PeerBase
+				}
+			}
+		}
+	}
+	if peer == "" || c.C.UnlinkReturn(ctx, p.Gid, peer) != nil {
+		// The payment went through; the contact stays visible on the
+		// card, where the group can close it by hand.
+		back("oneoff_closing")
+		return
+	}
+	back("oneoff_sent")
 }
 
 // ProposalAct handles POST /coffee/proposals (g, id, act): a member

@@ -113,9 +113,11 @@ func buildApp() *app {
 	accounts.Coffee = coffeeH.C
 	if db != nil {
 		coffeeH.Asks = &coffee.DatastoreAsks{DB: db}
+		coffeeH.Votes = &coffee.DatastoreVotes{DB: db}
 		coffeeH.C.Members = &coffee.DatastoreMembers{DB: db}
 	} else {
 		coffeeH.Asks = &coffee.MemoryAsks{}
+		coffeeH.Votes = &coffee.MemoryVotes{}
 		coffeeH.C.Members = &coffee.MemoryMembers{}
 	}
 	purge.OnUserDeleted = coffeeH.C.DestroyAll

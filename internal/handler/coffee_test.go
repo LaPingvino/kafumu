@@ -31,6 +31,8 @@ type fakeLP struct {
 	renamed []map[string]any
 	// Node bureaucracy (98): static contacts/proposals, recorded actions.
 	nodeActs []map[string]any
+	// calls: the ordered lp paths a flow hit (one-off order checks).
+	calls []string
 }
 
 func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -54,9 +56,17 @@ func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	switch r.URL.Path {
 	case "/lp/admin/contacts":
+		internal := map[string]any{"peer_base": "https://kafumu.test/lp/g/arnhem-x1", "gid": "arnhem-x1", "name": "Arnhem", "internal": true, "active": true, "my_reserve_of_peer": 100000000, "peer_reserve_of_me": 99000000}
+		if len(f.created) >= 2 {
+			// A second group exists: the internal contact is with it, so
+			// flows that look a peer up by group find it.
+			internal["gid"] = f.created[1]
+			internal["peer_base"] = "https://kafumu.test/lp/g/" + f.created[1]
+		}
 		json.NewEncoder(w).Encode([]map[string]any{
-			{"peer_base": "https://elsewhere.example", "active": true, "my_reserve_of_peer": 8000000, "peer_reserve_of_me": 5000000},
-			{"peer_base": "https://kafumu.test/lp/g/arnhem-x1", "gid": "arnhem-x1", "name": "Arnhem", "internal": true, "active": true, "my_reserve_of_peer": 100000000, "peer_reserve_of_me": 99000000},
+			{"peer_base": "https://elsewhere.example", "active": true, "my_reserve_of_peer": 8000000, "peer_reserve_of_me": 5000000,
+				"weak": true, "net_inflow": 833333, "weak_net_cap": 1250000, "weak_pay_cap": 500000, "distinct_foreign_payers": 2},
+			internal,
 		})
 		return
 	case "/lp/admin/proposals":
@@ -65,13 +75,21 @@ func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			{"kind": "adjust", "adjust_id": "a7", "from_base": "https://elsewhere.example", "delta": -2000000, "memo": "closing", "received": "2026-12-18T01:00:00Z"},
 		})
 		return
-	case "/lp/admin/proposals/approve", "/lp/admin/proposals/refuse", "/lp/admin/unlink", "/lp/admin/unlink-return", "/lp/admin/contact/open":
+	case "/lp/admin/proposals/approve", "/lp/admin/proposals/refuse", "/lp/admin/unlink", "/lp/admin/unlink-return", "/lp/admin/contact/open",
+		"/lp/admin/link-weak", "/lp/admin/promote", "/lp/admin/adjust":
 		raw["path"] = r.URL.Path
 		f.nodeActs = append(f.nodeActs, raw)
+		f.calls = append(f.calls, r.URL.Path)
 		if r.URL.Path == "/lp/admin/contact/open" {
 			w.Write([]byte(`{"contact_id":"c-new"}`))
 			return
 		}
+	case "/lp/admin/transfer-peer":
+		raw["path"] = r.URL.Path
+		f.nodeActs = append(f.nodeActs, raw)
+		f.calls = append(f.calls, r.URL.Path)
+		w.Write([]byte(`{"id":"t9"}`))
+		return
 	case "/lp/admin/export":
 		w.Write([]byte(`{"snapshot":"of the node"}`))
 		return
@@ -100,7 +118,12 @@ func (f *fakeLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"amount":2000000,"dst":1960784,"r_src":8000000,"r_dst":8000000}`)) // 2 into a pot of 8: 20% worse
 		return
 	case "/lp/admin/transfer":
+		if r.Method == "GET" { // a flow polling for settlement
+			w.Write([]byte(`{"state":"SETTLED"}`))
+			return
+		}
 		f.sent = append(f.sent, raw)
+		f.calls = append(f.calls, r.URL.Path)
 		w.Write([]byte(`{"id":"t1"}`))
 		return
 	case "/lp/admin/pay":
@@ -537,5 +560,156 @@ func TestCoffeeNodeBureaucracy(t *testing.T) {
 	}
 	if w := as(bea, "GET", "/coffee/export?g="+gid, nil, c.Export); w.Code != 403 {
 		t.Fatal("a non-member exported the node state")
+	}
+}
+
+// Weak links + pay-without-a-link: the card shows the weak state (badge,
+// net inflow against its cap, distinct payers, promotion votes); the
+// promotion executes on the third distinct member's confirmation —
+// duplicates and non-members don't count; the top-up is its own action;
+// and a one-off payment reaches the lp in the order link-weak →
+// transfer → unlink-return, after a confirm screen that shows the
+// toll and the residue.
+func TestCoffeeWeakAndOneOff(t *testing.T) {
+	lp := &fakeLP{groups: map[string][]string{}}
+	srv := httptest.NewServer(lp)
+	defer srv.Close()
+	svc := account.NewService(account.NewMemoryStore())
+	tmpl := template.Must(template.New("").Funcs(Funcs).ParseGlob("../../templates/*.html"))
+	c := &Coffee{Home: &Home{Cfg: &config.Config{Brand: "Kafumu", Origin: "https://kafumu.test"}, Tmpl: tmpl}, Accounts: svc,
+		C:     &coffee.Client{Base: srv.URL, Token: "tok", Key: []byte("0123456789abcdef0123456789abcdef"), Members: &coffee.MemoryMembers{}},
+		Votes: &coffee.MemoryVotes{}}
+	ctx := context.Background()
+	mkuser := func(name, role string) *account.User {
+		u, _, err := svc.Create(ctx, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.SetUsername(ctx, u, name); err != nil {
+			t.Fatal(err)
+		}
+		svc.Update(ctx, u, func(x *account.User) { x.Role = role })
+		return u
+	}
+	as := func(u *account.User, method, path string, form url.Values, h http.HandlerFunc) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if u != nil {
+			r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
+		}
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w
+	}
+	msgOf := func(w *httptest.ResponseRecorder) string {
+		loc, _ := url.Parse(w.Header().Get("Location"))
+		return loc.Query().Get("m")
+	}
+	join := func(owner, joiner *account.User, gid string) {
+		w := as(owner, "GET", "/coffee/invite?g="+gid, nil, c.Invite)
+		var inv struct{ Link string }
+		json.NewDecoder(w.Body).Decode(&inv)
+		u, _ := url.Parse(inv.Link)
+		if w := as(joiner, "POST", "/coffee/join", u.Query(), c.Join); w.Code != 303 {
+			t.Fatalf("join %s -> %s: %d", joiner.Username, gid, w.Code)
+		}
+	}
+	ana, bea, cora, dora, eli := mkuser("ana", "host"), mkuser("bea", ""), mkuser("cora", ""), mkuser("dora", ""), mkuser("eli", "")
+	as(ana, "POST", "/coffee/group", url.Values{"name": {"Barreiro Coffee!"}}, c.StartGroup)
+	gid := lp.created[0]
+	join(ana, bea, gid)
+	join(ana, cora, gid)
+	join(ana, dora, gid)
+
+	// The weak contact renders: badge, net inflow against the cap,
+	// distinct payers, and the promotion vote at 0 of 3.
+	body := as(ana, "GET", "/coffee", nil, c.Show).Body.String()
+	for _, want := range []string{"Weak link", "0.83", "1.25", "2 of 5 different payers so far", "0 of 3 members confirmed", "/coffee/promote"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("group card misses %q", want)
+		}
+	}
+	peer := url.Values{"g": {gid}, "peer": {"https://elsewhere.example"}}
+	// A non-member's confirmation doesn't even reach the votes.
+	if w := as(eli, "POST", "/coffee/promote", peer, c.PromoteVote); w.Code != 403 {
+		t.Fatalf("a non-member voted: %d", w.Code)
+	}
+	// ana confirms; confirming again doesn't double-count.
+	if m := msgOf(as(ana, "POST", "/coffee/promote", peer, c.PromoteVote)); m != "promote_voted" {
+		t.Fatalf("ana's vote: %s", m)
+	}
+	if m := msgOf(as(ana, "POST", "/coffee/promote", peer, c.PromoteVote)); m != "promote_voted" {
+		t.Fatalf("ana's duplicate vote: %s", m)
+	}
+	if body := as(ana, "GET", "/coffee", nil, c.Show).Body.String(); !strings.Contains(body, "1 of 3 members confirmed") {
+		t.Fatal("the card doesn't show 1 of 3 after one member (twice)")
+	}
+	if m := msgOf(as(cora, "POST", "/coffee/promote", peer, c.PromoteVote)); m != "promote_voted" {
+		t.Fatalf("cora's vote: %s", m)
+	}
+	// The third distinct member executes the promotion.
+	if m := msgOf(as(dora, "POST", "/coffee/promote", peer, c.PromoteVote)); m != "promoted" {
+		t.Fatalf("dora's vote: %s", m)
+	}
+	if last := lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/promote" || last["peer_base"] != "https://elsewhere.example" {
+		t.Fatalf("promote call: %v", last)
+	}
+	// The top-up is separate and explicit.
+	if m := msgOf(as(ana, "POST", "/coffee/topup", url.Values{"g": {gid}, "peer": {"https://elsewhere.example"}, "amount": {"5"}}, c.TopUp)); m != "topup_done" {
+		t.Fatalf("topup: %s", m)
+	}
+	if last := lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/adjust" || last["delta"].(float64) != 5_000_000 {
+		t.Fatalf("topup call: %v", last)
+	}
+	// A weak external link: no seed of the user's choosing.
+	if m := msgOf(as(ana, "POST", "/coffee/extlink", url.Values{"g": {gid}, "base": {"https://elsewhere.example"}, "kind": {"weak"}}, c.ExtLink)); m != "extlink_sent" {
+		t.Fatalf("weak extlink: %s", m)
+	}
+	if last := lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/link-weak" || last["seed"].(float64) != 0 {
+		t.Fatalf("weak extlink call: %v", last)
+	}
+	// A weak pair link between two of ana's groups.
+	as(ana, "POST", "/coffee/group", url.Values{"name": {"Arnhem"}}, c.StartGroup)
+	gid2 := lp.created[1]
+	if m := msgOf(as(ana, "POST", "/coffee/link", url.Values{"a": {gid}, "b": {gid2}, "weak": {"1"}}, c.Link)); m != "linked" {
+		t.Fatalf("weak pair link: %s", m)
+	}
+	if last := lp.nodeActs[len(lp.nodeActs)-1]; last["path"] != "/lp/admin/link-weak" || last["peer_gid"] != gid2 {
+		t.Fatalf("weak pair link call: %v", last)
+	}
+	// The one-off confirm screen: seed 20 K$ for a 2 K$ payment, the
+	// toll as a percentage, and the residue the payee's group keeps.
+	dan := mkuser("dan", "")
+	join(ana, dan, gid2)
+	w := as(ana, "GET", "/coffee/oneoff?"+url.Values{"g": {gid}, "tg": {gid2}, "to": {"dan"}, "a": {"2"}}.Encode(), nil, c.ShowOneOff)
+	for _, want := range []string{"20.00", "1.81", "9%"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("one-off confirm misses %q:\n%s", want, w.Body.String())
+		}
+	}
+	// The one-off itself: link-weak (seed sized to the payment), the
+	// transfer, then the unlink-with-return on settlement — in order.
+	before := len(lp.calls)
+	if m := msgOf(as(ana, "POST", "/coffee/oneoff", url.Values{"g": {gid}, "tg": {gid2}, "to": {"dan"}, "a": {"2"}}, c.OneOff)); m != "oneoff_sent" {
+		t.Fatalf("one-off: %s", m)
+	}
+	got := lp.calls[before:]
+	want := []string{"/lp/admin/link-weak", "/lp/admin/transfer", "/lp/admin/unlink-return"}
+	if len(got) != len(want) {
+		t.Fatalf("one-off calls: %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("one-off calls: %v", got)
+		}
+	}
+	var oneOffSeed float64 = -1
+	for _, act := range lp.nodeActs {
+		if act["path"] == "/lp/admin/link-weak" && act["peer_gid"] == gid2 {
+			oneOffSeed = act["seed"].(float64) // the last one is the one-off's
+		}
+	}
+	if oneOffSeed != 20_000_000 {
+		t.Fatalf("one-off seed: %v", oneOffSeed)
 	}
 }

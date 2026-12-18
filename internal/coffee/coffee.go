@@ -358,6 +358,15 @@ type Contact struct {
 	Diverged bool  `json:"diverged"`
 	Ours     int64 `json:"my_reserve_of_peer"`
 	Theirs   int64 `json:"peer_reserve_of_me"`
+	// Weak-link state (lp node policy): the caps bind while Weak; the
+	// card shows NetInflow against WeakNetCap and the distinct foreign
+	// payers a promotion vote can look at.
+	Weak                  bool  `json:"weak"`
+	Promoted              bool  `json:"promoted"`
+	NetInflow             int64 `json:"net_inflow"`
+	WeakNetCap            int64 `json:"weak_net_cap"`
+	WeakPayCap            int64 `json:"weak_pay_cap"`
+	DistinctForeignPayers int   `json:"distinct_foreign_payers"`
 }
 
 // Contacts lists every contact of a group, open and closed.
@@ -381,6 +390,56 @@ func (c *Client) Unlink(ctx context.Context, gid, peerBase string) error {
 // return (the contact shows as closing until then).
 func (c *Client) UnlinkReturn(ctx context.Context, gid, peerBase string) error {
 	return c.do(ctx, "POST", "/lp/admin/unlink-return", map[string]string{"gid": gid, "peer_base": peerBase}, nil)
+}
+
+// LinkWeakGroups opens a WEAK pool between two groups on Kafumu: both
+// sides at the same seed (seed <= 0 = the node's weak seed), so the
+// node's caps bind both ways until each group promotes its side. A
+// one-off payment passes its own sized seed through here.
+func (c *Client) LinkWeakGroups(ctx context.Context, a, b string, seed int64) error {
+	return c.do(ctx, "POST", "/lp/admin/link-weak", map[string]any{"gid": a, "peer_gid": b, "seed": seed}, nil)
+}
+
+// LinkWeakExternal proposes a weak contact from a group to any node's
+// base (seed <= 0 = the node's weak seed; a one-off payment passes its
+// sized seed). The peer's own seed is the peer's policy.
+func (c *Client) LinkWeakExternal(ctx context.Context, gid, peerBase string, seed int64) error {
+	return c.do(ctx, "POST", "/lp/admin/link-weak", map[string]any{"gid": gid, "peer_base": peerBase, "seed": seed}, nil)
+}
+
+// PromoteContact lifts a contact's weak caps on this group's side, for
+// good (the group's vote, taken in Kafumu, lands here). Moves no money.
+func (c *Client) PromoteContact(ctx context.Context, gid, peerBase string) error {
+	return c.do(ctx, "POST", "/lp/admin/promote", map[string]string{"gid": gid, "peer_base": peerBase}, nil)
+}
+
+// TopUp proposes growing our reserve on a contact by amount — the
+// separate, explicit companion of a promotion. The peer's answer
+// follows its own adjust policy.
+func (c *Client) TopUp(ctx context.Context, gid, peerBase string, amount int64) error {
+	return c.do(ctx, "POST", "/lp/admin/adjust", map[string]any{"gid": gid, "peer_base": peerBase, "delta": amount, "memo": "promotion top-up"}, nil)
+}
+
+// TransferToPeer pays a member of an EXTERNAL node across the group's
+// contact with it; to is the member's full address at their node
+// (name@their-host). Returns the transfer id.
+func (c *Client) TransferToPeer(ctx context.Context, gid, peerBase, from, to string, amount int64) (string, error) {
+	var out struct {
+		ID string `json:"id"`
+	}
+	err := c.do(ctx, "POST", "/lp/admin/transfer-peer", map[string]any{"gid": gid, "peer_base": peerBase, "from": from, "to": to, "amount": amount}, &out)
+	return out.ID, err
+}
+
+// TransferState reads a transfer's state on its group (SETTLED,
+// REJECTED, ...), for flows that act on settlement — a one-off payment
+// closes its link the moment its transfer settles.
+func (c *Client) TransferState(ctx context.Context, gid, id string) (string, error) {
+	var out struct {
+		State string `json:"state"`
+	}
+	err := c.do(ctx, "GET", "/lp/admin/transfer?gid="+gid+"&id="+id, nil, &out)
+	return out.State, err
 }
 
 // OpenContact proposes a contact from a group to any node's base, seeding

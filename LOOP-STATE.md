@@ -1705,14 +1705,35 @@ Code in ~/liquiditypub is Joop's (github LaPingvino/liquiditypub): commit there 
       node/conformance/gae suites (incl. probe-number end-to-end, held-drain, stuck-closing escape, restore
       mid-closing), Kafumu go test ./... + test/run.sh (SKIP_BROWSER=1) green; live-verified after deploy.
       Proven between test nodes only — no production groups, contacts, proposals or adjusts were created.
+- [x] Weak links + pay without a link (Joop 2026-10-15 guards, designed and approved 2026-12-18). Node
+      policy (LiquidityPub node/v0.2.15, PROTOCOL §6.2 note; nothing on the wire): a contact seeded at or
+      below the node's WeakSeedThreshold (default 5 K$, LP_WEAK_SEED) is weak until promoted — per-payment
+      cap 10% of the enforcing side's reserve (refused at propose outgoing, at accept incoming, reject code
+      "weak-cap") and a lifetime net-inflow cap of 25% of the original seed (settled-in dst minus settled-out
+      src, persisted; reverse flow earns headroom). The node counts distinct foreign payers (settled
+      FromMember values) and records promotion (PromoteContact — permanent, per side; a top-up stays a
+      separate §8.4 adjust). gae: Host.LinkWeak seeds both sides of an internal pair at the same seed (UD
+      parity, so the caps bind both ways); admin POST /lp/admin/link-weak {gid?,peer_base?,peer_gid?,seed?},
+      /lp/admin/promote, /lp/admin/adjust, /lp/admin/transfer-peer; contacts carry the weak state. Kafumu:
+      the external-link form gains Full/Weak, pair linking a weak option; the card shows the weak badge, net
+      inflow vs cap, distinct payers (n of 5) and the promotion vote — 3 distinct members confirming
+      (persisted in the coffee layer; duplicates and non-members don't count) executes the promotion, with
+      the reserve top-up as a separate explicit action. Pay without a link: the linkpay page and the node
+      section offer "One-off payment" — the confirm screen shows the seed both sides commit (max(10 K$, 10x
+      the payment)), the quote, the toll % and the residue the payee's group keeps (≈ dst); on confirm the
+      flow opens the weak one-off pool, pays, and starts unlink-with-return the moment the transfer SETTLES
+      ("one payment" is the flow's discipline, not the protocol's). A held/refused link aborts with nothing
+      booked. 31 strings x 24. Gates: node/conformance/gae suites (probe numbers as tests: 3x 0.5 K$ on a
+      5 K$ seed, net 1,153,844 of the 1,250,000 cap, the 4th refused; one-off residue = dst 196,078 on a
+      10 K$ seed), Kafumu go test ./... + test/run.sh (SKIP_BROWSER=1) green; live-verified after deploy.
+      Proven between test nodes and the fake lp only — no production groups, contacts or payments were made.
 
 ## Open design questions for Joop (not built)
-- "Pay without a link", weak links (Joop 2026-10-15): the consent unlink above is now built; what remains
-  open here is "pay without link" = link, pay, unlink. Note: with today's protocol, unlinking means each group
-  retires the reserve it holds for the other — so a link-pay-unlink would leave the payee's group having issued
-  money to pay a stranger and keep nothing durable (a free loan from that group). Joop's guards: a weak link
-  capped until N different members of a group have paid the same other group; weak links bias against the new
-  group's trust unless the group votes it in. Needs: per-link caps, a vote — design before building.
+- (closed 2026-12-18) "Pay without a link", weak links (Joop 2026-10-15): built — see the §96 entry above.
+  The old worry (link-pay-unlink leaves the payee's group having issued money for nothing durable) is now
+  priced and shown, not hidden: the one-off confirm screen states the residue the payee's group keeps
+  (≈ the payment's dst) before anyone commits, and weak links cap what can accumulate until the group
+  votes the link in. Nothing remains open on this entry's list.
 
 ## 97. Inside a CoffeeBucks group: a board, its members, where you are (Joop 2026-10-15)
 Joop: "an internal forum for trades"; "a way to tell these groups where you are, so you know when you can trade in
