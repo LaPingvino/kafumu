@@ -1684,16 +1684,35 @@ Code in ~/liquiditypub is Joop's (github LaPingvino/liquiditypub): commit there 
       test/run.sh (SKIP_BROWSER=1) green; live: lpconform + tester headless 9/9 on kafumu.com, new admin
       endpoints 401 without token. External federation proven between test nodes on the test mux / local HTTP
       nodes only — no production groups, contacts or proposals were created.
+- [x] Consent unlink with reserve return, done + deployed 2026-12-18 (Joop approved the design after a probe:
+      "combined unlink-with-return + adjust policy"): node v0.2.14 (LiquidityPub) — AdjustPolicy auto/manual
+      (manual holds WITHDRAWALS only, top-ups auto; held adjusts persisted, dedup by adjust_id, approved =
+      mirrored + reserve.accept, refused = typed error reply; PROTOCOL §8.4: acceptance policy is node policy
+      under the membrane), and UnlinkWithReturn as ONE combined operation (mark ClosingWithReturn, own full
+      drain, contact.close with return_reserves=true; the peer's close handler marks its side and drains too;
+      drains are sequential — a side starts only once the peer's reserve of it is zero — and a drain that is
+      exactly the full closing drain is pre-approved under manual, while any other foreign drain stays held:
+      the peer operator approving it is what makes the return mutual; both reserves zero + not busy finalises
+      Closed. Asymmetric ends: an old peer that plain-closes strands its own side (its RetireReserve problem);
+      a drain refused/held forever leaves the contact ClosingWithReturn and plain UnlinkContact stays the
+      escape hatch — it abandons our own unanswered pending adjust to stay reachable). lp service: groups run
+      AdjustPolicy=manual (internal flows carry consent; closing drains are node-pre-approved), live root
+      LP_ADJUST_POLICY=manual; admin POST /lp/admin/unlink-return and the proposals surface also lists held
+      adjusts (kind: "adjust") decidable via the same approve/refuse endpoints with adjust_id. Kafumu: each
+      contact row gains "Unlink with reserve return"; its confirmation page shows BOTH current reserves as
+      recovery amounts and states the other side's approval may be needed and plain unlink remains the escape
+      hatch; held external adjusts appear in the proposals area with Approve/Refuse; 11 strings x 24. Gates:
+      node/conformance/gae suites (incl. probe-number end-to-end, held-drain, stuck-closing escape, restore
+      mid-closing), Kafumu go test ./... + test/run.sh (SKIP_BROWSER=1) green; live-verified after deploy.
+      Proven between test nodes only — no production groups, contacts, proposals or adjusts were created.
 
 ## Open design questions for Joop (not built)
-- Unlinking by consent + reserve return, "pay without a link", weak links (Joop 2026-10-15): the operator
-  unlink above is the protocol's plain contact.close (reserves stay put); the consent-based variant below is
-  still open. Unlink by consent (reserve.adjust, both sides);
-  "pay without link" = link, pay, unlink. Note: with today's protocol, unlinking means each group retires the
-  reserve it holds for the other — so a link-pay-unlink would leave the payee's group having issued money to pay
-  a stranger and keep nothing durable (a free loan from that group). Joop's guards: a weak link capped until N
-  different members of a group have paid the same other group; weak links bias against the new group's trust unless
-  the group votes it in. Needs: unlink by consent, per-link caps, a vote — design before building.
+- "Pay without a link", weak links (Joop 2026-10-15): the consent unlink above is now built; what remains
+  open here is "pay without link" = link, pay, unlink. Note: with today's protocol, unlinking means each group
+  retires the reserve it holds for the other — so a link-pay-unlink would leave the payee's group having issued
+  money to pay a stranger and keep nothing durable (a free loan from that group). Joop's guards: a weak link
+  capped until N different members of a group have paid the same other group; weak links bias against the new
+  group's trust unless the group votes it in. Needs: per-link caps, a vote — design before building.
 
 ## 97. Inside a CoffeeBucks group: a board, its members, where you are (Joop 2026-10-15)
 Joop: "an internal forum for trades"; "a way to tell these groups where you are, so you know when you can trade in
